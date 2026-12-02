@@ -16,6 +16,9 @@ export default defineConfig({
       traces: { enabled: true },
     },
     env: {
+      SUPABASE_URL: bindings.secret(),
+      SUPABASE_PUBLISHABLE_KEY: bindings.secret(),
+      SUPABASE_SECRET_KEY: bindings.secret(),
       PHOTOS: bindings.r2({ name: "inventaris-pakaian-dev-foto" }),
       DRIVE_SYNC: bindings.queue({ name: "inventaris-pakaian-dev-drive" }),
     },

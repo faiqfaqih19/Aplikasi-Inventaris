@@ -9,7 +9,7 @@ Gunakan Node.js 26.13 atau versi 26 yang lebih baru serta npm. Pada Mac Apple Si
 ```sh
 npm ci
 npm run db:start
-npm run dev
+npm run db:migrate
 ```
 
 | Layanan | Alamat lokal |
@@ -28,11 +28,21 @@ Salin `.env.example` menjadi `.env.local` dan `.dev.vars.example` menjadi `.dev.
 
 Supabase lokal mematikan pendaftaran mandiri dan mewajibkan pemberian akses Data API secara eksplisit untuk tabel baru. Proyek Supabase yang di-host tidak diubah oleh perintah lokal di atas.
 
+Setelah variabel lokal terisi, jalankan `npm run dev` dan buka halaman aplikasi.
+
+## Fase 1
+
+Admin dapat menambah dan mengubah data santri, kamar, kategori, dan akun petugas. Admin juga dapat mengatur penugasan musyrifah, menonaktifkan akun, mengatur ulang kata sandi, serta mengimpor santri dari CSV. Koordinator dapat membaca seluruh daftar santri dan kamar. Musyrifah hanya melihat kamar yang ditugaskan beserta santrinya. Perubahan data utama dicatat pada tabel audit yang dapat dibaca admin dari Supabase.
+
 ## Data uji
 
-`samples/santri.csv` memuat 12 santri fiktif di tiga kamar, dengan kode unik. Berkas datar ini menjadi masukan untuk menguji fitur impor setelah dibuat. Foto uji lokal dipisahkan dari data santri.
+Jalankan `npm run demo:setup` saat Supabase dan Worker lokal aktif. Skrip mengisi tiga kamar, 12 santri fiktif, delapan kategori, dan lima akun demo. Untuk mencoba peran admin, koordinator, dan musyrifah, gunakan email `admin@inventaris.test`, `koordinator@inventaris.test`, atau `musyrifah01@inventaris.test`. Kata sandi dibuat lokal dan dapat dilihat di `.local/demo-credentials.json`. Skrip demo hanya berjalan untuk alamat loopback.
 
-Kategori awal yang direncanakan adalah seragam sekolah, olahraga, harian, tidur, ibadah, kerudung/jilbab, jaket/sweater, dan lainnya.
+Admin dapat menguji impor melalui menu **Data santri → Impor CSV**. Judul kolom yang diperlukan adalah `kode,nama,kelas,kamar`. Kolom kamar menerima kode atau nama kamar yang sudah terdaftar. Baris valid tersimpan. Baris duplikat dan baris yang tidak valid ditampilkan bersama alasannya.
+
+`samples/santri.csv` memuat 12 santri fiktif di tiga kamar, dengan kode unik. Berkas ini dapat diunggah lewat formulir impor. Foto uji lokal dipisahkan dari data santri.
+
+Kategori bawaan demo adalah seragam sekolah, olahraga, harian, tidur, ibadah, kerudung/jilbab, jaket/sweater, dan lainnya.
 
 ## Cloudflare dan Google Drive
 
@@ -52,4 +62,5 @@ Klien OAuth lokal Inventaris menggunakan cakupan `drive.file` dan redirect `http
 ```sh
 npm run typecheck
 npm run build
+npm run test:phase1
 ```

@@ -13,7 +13,10 @@
     "db:start": "supabase start --eager",
     "db:stop": "supabase stop",
     "db:status": "supabase status",
-    "cf": "cf"
+    "cf": "cf",
+    "db:migrate": "supabase migration up",
+    "demo:setup": "node scripts/demo-bootstrap.mjs",
+    "test:phase1": "node --test scripts/phase1-integration.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
