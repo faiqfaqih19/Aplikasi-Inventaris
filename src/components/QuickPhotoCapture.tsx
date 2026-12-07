@@ -1,0 +1,609 @@
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  AlertCircle,
+  Camera,
+  CheckCircle2,
+  FolderOpen,
+  Images,
+  Loader2,
+  Search,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
+import { compressPhotoToWebp, type CompressedPhoto } from "../lib/image";
+
+export type QuickCaptureStudent = {
+  id: string;
+  kode: string;
+  nama: string;
+  kelas: string;
+  kamar_id: string;
+};
+
+export type QuickCaptureRoom = {
+  id: string;
+  kode: string;
+  nama: string;
+};
+
+export type QuickCaptureCategory = {
+  id: string;
+  nama: string;
+  aktif: boolean;
+};
+
+export type QuickPhotoCaptureProps = {
+  students: QuickCaptureStudent[];
+  rooms: QuickCaptureRoom[];
+  categories: QuickCaptureCategory[];
+  token: string | undefined;
+  api: <T>(path: string, options?: RequestInit) => Promise<T>;
+  defaultStudentId?: string | null;
+  onClose: () => void;
+  onSaved: (studentId: string, openGallery?: boolean) => Promise<void> | void;
+};
+
+const QUICK_COLORS = ["Putih", "Hitam", "Biru", "Cokelat", "Hijau"] as const;
+
+export function QuickPhotoCapture({
+  students,
+  rooms,
+  categories,
+  token,
+  api,
+  defaultStudentId,
+  onClose,
+  onSaved,
+}: QuickPhotoCaptureProps) {
+  const activeCategories = useMemo(
+    () => categories.filter((c) => c.aktif),
+    [categories],
+  );
+
+  const roomMap = useMemo(() => {
+    const map = new Map<string, QuickCaptureRoom>();
+    for (const room of rooms) {
+      map.set(room.id, room);
+    }
+    return map;
+  }, [rooms]);
+
+  const getRoomName = useCallback(
+    (kamarId: string) => roomMap.get(kamarId)?.nama || "Tanpa Kamar",
+    [roomMap],
+  );
+
+  const [roomFilter, setRoomFilter] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [studentId, setStudentId] = useState(() => {
+    if (defaultStudentId && students.some((s) => s.id === defaultStudentId)) {
+      return defaultStudentId;
+    }
+    return "";
+  });
+  const [kategoriId, setKategoriId] = useState("");
+  const [warna, setWarna] = useState("");
+  const [ciriKhusus, setCiriKhusus] = useState("");
+  const [compressed, setCompressed] = useState<CompressedPhoto | null>(null);
+  const [compressing, setCompressing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveStep, setSaveStep] = useState("");
+  const [error, setError] = useState("");
+  const [savedSuccess, setSavedSuccess] = useState<{
+    studentId: string;
+    studentName: string;
+    studentCode: string;
+    roomName: string;
+    categoryName: string;
+  } | null>(null);
+
+  // Sinkronkan defaultStudentId bila berubah atau daftar santri baru dimuat
+  useEffect(() => {
+    if (!studentId && defaultStudentId && students.some((s) => s.id === defaultStudentId)) {
+      setStudentId(defaultStudentId);
+    }
+  }, [defaultStudentId, students, studentId]);
+
+  // Bersihkan object URL pratinjau saat berubah atau unmount
+  useEffect(() => {
+    return () => {
+      if (compressed?.previewUrl) {
+        URL.revokeObjectURL(compressed.previewUrl);
+      }
+    };
+  }, [compressed]);
+
+  const filteredStudents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return students.filter((s) => {
+      if (roomFilter && s.kamar_id !== roomFilter) return false;
+      if (!q) return true;
+      const roomName = getRoomName(s.kamar_id).toLowerCase();
+      return (
+        s.nama.toLowerCase().includes(q) ||
+        s.kode.toLowerCase().includes(q) ||
+        roomName.includes(q)
+      );
+    });
+  }, [students, roomFilter, searchQuery, getRoomName]);
+
+  const selectedStudent = useMemo(
+    () => students.find((s) => s.id === studentId) || null,
+    [students, studentId],
+  );
+
+  const clearPhoto = useCallback(() => {
+    setCompressed((prev) => {
+      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+      return null;
+    });
+  }, []);
+
+  const handleSelectPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setError("");
+    setCompressing(true);
+    try {
+      const result = await compressPhotoToWebp(file);
+      setCompressed((prev) => {
+        if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+        return result;
+      });
+    } catch (e) {
+      clearPhoto();
+      setError(e instanceof Error ? e.message : "Foto gagal diproses.");
+    } finally {
+      setCompressing(false);
+    }
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+
+    if (!studentId || !selectedStudent) {
+      setError("Pilih santri terlebih dahulu sebelum menyimpan.");
+      return;
+    }
+    if (!activeCategories.some((category) => category.id === kategoriId)) {
+      setError("Pilih kategori pakaian terlebih dahulu.");
+      return;
+    }
+    if (!compressed) {
+      setError("Ambil foto dari kamera atau pilih dari galeri terlebih dahulu.");
+      return;
+    }
+    if (!token) {
+      setError("Sesi login berakhir. Silakan masuk kembali.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      setSaveStep("Menyimpan data pakaian…");
+      const savedClothing = await api<{ id: string }>("/api/pakaian", {
+        method: "POST",
+        body: JSON.stringify({
+          santri_id: studentId,
+          kategori_id: kategoriId,
+          warna: warna.trim() || null,
+          motif: null,
+          ciri_khusus: ciriKhusus.trim() || null,
+        }),
+      });
+
+      setSaveStep("Menyiapkan unggahan foto…");
+      const init = await api<{ id: string; upload_url?: string }>("/api/uploads/init", {
+        method: "POST",
+        body: JSON.stringify({
+          pakaian_id: savedClothing.id,
+          mime_type: compressed.mimeType,
+          size_bytes: compressed.sizeBytes,
+          checksum: compressed.checksum,
+        }),
+      });
+
+      const fotoId = init.id;
+      const uploadUrl = `/api/uploads/${fotoId}/file`;
+
+      setSaveStep("Mengunggah foto…");
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: {
+          "Content-Type": compressed.mimeType,
+          Authorization: `Bearer ${token}`,
+        },
+        body: compressed.blob,
+      });
+
+      if (!putRes.ok) {
+        const body = (await putRes.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || "Gagal mengunggah berkas foto ke penyimpanan.");
+      }
+
+      setSaveStep("Memverifikasi unggahan…");
+      await api(`/api/uploads/${fotoId}/complete`, {
+        method: "POST",
+        body: JSON.stringify({ checksum: compressed.checksum }),
+      });
+
+      const categoryName =
+        activeCategories.find((c) => c.id === kategoriId)?.nama || "Pakaian";
+
+      setSavedSuccess({
+        studentId: selectedStudent.id,
+        studentName: selectedStudent.nama,
+        studentCode: selectedStudent.kode,
+        roomName: getRoomName(selectedStudent.kamar_id),
+        categoryName,
+      });
+
+      await onSaved(selectedStudent.id, false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menyimpan pakaian dan foto.");
+    } finally {
+      setSaving(false);
+      setSaveStep("");
+    }
+  };
+
+  const handlePhotoAgainSameStudent = () => {
+    clearPhoto();
+    setWarna("");
+    setCiriKhusus("");
+    setError("");
+    setSavedSuccess(null);
+  };
+
+  return (
+    <section
+      className="card border border-[#e2e8f0] bg-white text-[#2d3748] max-w-xl w-full mx-auto"
+      aria-label="Input cepat pakaian dan foto santri"
+    >
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#e2e8f0]">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="icon-box w-11 h-11 bg-[#4fd1c5] text-white rounded-xl shrink-0">
+            <Camera size={22} />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-bold text-[#2d3748] leading-tight">
+              Tambah Foto Pakaian
+            </h2>
+            <p className="text-xs text-[#718096] mt-0.5">
+              Pilih santri dan kategori, lalu ambil atau pilih foto.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup form input cepat"
+          className="w-10 h-10 rounded-xl border border-[#e2e8f0] bg-white text-[#718096] hover:text-[#2d3748] hover:border-[#cbd5e0] flex items-center justify-center shrink-0 transition-colors"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      {savedSuccess ? (
+        <div className="pt-5 space-y-4" role="status" aria-live="polite">
+          <div className="rounded-xl border border-[#4fd1c5] bg-[#e6fffa] p-4 flex items-start gap-3">
+            <CheckCircle2 size={22} className="text-[#38b2ac] shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-[#2d3748]">
+                Pakaian &amp; foto berhasil disimpan!
+              </h3>
+              <p className="text-xs text-[#2d3748]/80 mt-1">
+                <strong>{savedSuccess.categoryName}</strong> untuk{" "}
+                <strong>{savedSuccess.studentName}</strong> ({savedSuccess.studentCode} ·{" "}
+                {savedSuccess.roomName}) sudah masuk ke galeri.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <button
+              type="button"
+              onClick={handlePhotoAgainSameStudent}
+              className="min-h-[48px] px-4 py-3 rounded-xl bg-[#4fd1c5] hover:bg-[#38b2ac] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+            >
+              <Camera size={18} />
+              <span>Foto Lagi (Santri Sama)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void onSaved(savedSuccess.studentId, true)}
+              className="min-h-[48px] px-4 py-3 rounded-xl border border-[#38b2ac] bg-white hover:bg-[#e6fffa] text-[#2d3748] font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+            >
+              <Images size={18} className="text-[#38b2ac]" />
+              <span>Lihat Galeri Santri</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="pt-4 space-y-4">
+          <fieldset disabled={saving} className="min-w-0 space-y-4">
+          {error && (
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs sm:text-sm text-red-700 flex items-start gap-2"
+            >
+              <AlertCircle size={17} className="shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Langkah 1: Filter kamar + Cari + Pilih Santri */}
+          <div className="space-y-2.5 rounded-xl bg-[#f8f9fa] border border-[#e2e8f0] p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#718096]">
+                1. Identitas Santri
+              </span>
+              <span className="text-[11px] font-medium text-[#718096]">
+                {filteredStudents.length} santri tersedia
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              <div>
+                <label className="block text-xs font-semibold text-[#2d3748] mb-1">
+                  Cari Cepat Santri
+                </label>
+                <div className="relative">
+                  <Search
+                    size={15}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a0aec0] pointer-events-none"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    aria-label="Cari nama atau kode santri"
+                    placeholder="Nama atau kode santri…"
+                    className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white pl-9 pr-3 py-2 text-sm text-[#2d3748] placeholder:text-[#a0aec0]"
+                  />
+                </div>
+              </div>
+            </div>
+
+              <details>
+                <summary className="cursor-pointer py-1 text-xs font-semibold">Filter kamar</summary>
+                <select
+                  aria-label="Filter kamar santri"
+                  value={roomFilter}
+                  onChange={(e) => setRoomFilter(e.target.value)}
+                  className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm text-[#2d3748]"
+                >
+                  <option value="">Semua kamar</option>
+                  {rooms.map((room) => (
+                    <option key={room.id} value={room.id}>
+                      {room.nama} ({room.kode})
+                    </option>
+                  ))}
+                </select>
+              </details>
+
+
+            <div>
+              <label className="block text-xs font-semibold text-[#2d3748] mb-1">
+                Pilih Santri <span className="text-red-500">*</span>
+              </label>
+              <select
+                required
+                aria-label="Pilih santri"
+                value={studentId}
+                onChange={(e) => setStudentId(e.target.value)}
+                className="w-full min-h-[44px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm font-medium text-[#2d3748]"
+              >
+                <option value="">-- Pilih santri --</option>
+                {selectedStudent &&
+                  !filteredStudents.some((s) => s.id === selectedStudent.id) && (
+                    <option value={selectedStudent.id}>
+                      {selectedStudent.nama} ({selectedStudent.kode}) ·{" "}
+                      {getRoomName(selectedStudent.kamar_id)}
+                    </option>
+                  )}
+                {filteredStudents.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.nama} ({s.kode}) · {getRoomName(s.kamar_id)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Langkah 2: Kategori Pakaian */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#718096] mb-1.5">
+              2. Kategori Pakaian <span className="text-red-500">*</span>
+            </label>
+            <select
+              required
+              aria-label="Kategori pakaian"
+              value={kategoriId}
+              onChange={(e) => setKategoriId(e.target.value)}
+              className="w-full min-h-[44px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm font-medium text-[#2d3748]"
+            >
+              <option value="">{activeCategories.length ? "Pilih kategori pakaian" : "Belum ada kategori aktif"}</option>
+              {activeCategories.map((c) => <option key={c.id} value={c.id}>{c.nama}</option>)}
+            </select>
+          </div>
+
+          {/* Langkah 3: Ambil / Pilih Foto */}
+          <div className="space-y-2.5">
+            <span className="block text-xs font-bold uppercase tracking-wider text-[#718096]">
+              3. Foto pakaian <span className="text-red-500">*</span>
+            </span>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label
+                className={`min-h-[54px] px-3 py-2.5 rounded-xl bg-[#4fd1c5] hover:bg-[#38b2ac] text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm ${
+                  compressing || saving ? "opacity-60 pointer-events-none" : ""
+                }`}
+              >
+                <Camera size={20} />
+                <span>Buka Kamera</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  disabled={compressing || saving}
+                  onChange={(e) => void handleSelectPhoto(e)}
+                />
+              </label>
+
+              <label
+                className={`min-h-[54px] px-3 py-2.5 rounded-xl border-2 border-[#4fd1c5] bg-white hover:bg-[#e6fffa] text-[#2d3748] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                  compressing || saving ? "opacity-60 pointer-events-none" : ""
+                }`}
+              >
+                <FolderOpen size={20} className="text-[#38b2ac]" />
+                <span>Pilih Galeri</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  disabled={compressing || saving}
+                  onChange={(e) => void handleSelectPhoto(e)}
+                />
+              </label>
+            </div>
+
+            {compressing && (
+              <div className="rounded-xl border border-[#e2e8f0] bg-[#f8f9fa] px-3.5 py-3 flex items-center gap-2.5 text-xs font-medium text-[#718096]">
+                <Loader2 size={16} className="animate-spin text-[#38b2ac]" />
+                <span>Menyiapkan foto…</span>
+              </div>
+            )}
+
+            {compressed && (
+              <div className="space-y-2.5 pt-1">
+                {/* Banner konfirmasi identitas santri agar tidak salah santri */}
+                {selectedStudent ? (
+                  <div
+                    className="rounded-xl border border-[#4fd1c5] bg-[#e6fffa] px-3.5 py-2.5 flex items-center gap-2.5"
+                    role="note"
+                  >
+                    <ShieldCheck size={18} className="text-[#38b2ac] shrink-0" />
+                    <div className="min-w-0 text-xs text-[#2d3748]">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#38b2ac]">
+                        Konfirmasi Santri
+                      </span>
+                      <strong className="block truncate">
+                        {selectedStudent.nama} · {selectedStudent.kode} ·{" "}
+                        {getRoomName(selectedStudent.kamar_id)}
+                      </strong>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 font-medium">
+                    Pilih santri di atas untuk mengonfirmasi pemilik foto ini.
+                  </div>
+                )}
+
+                {/* Pratinjau foto + ukuran WebP */}
+                <div className="rounded-xl border border-[#e2e8f0] bg-[#f8f9fa] p-3 flex items-center gap-3">
+                  <img
+                    src={compressed.previewUrl}
+                    alt="Pratinjau foto pakaian"
+                    className="w-20 h-20 rounded-lg object-cover border border-[#e2e8f0] shrink-0 bg-white"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-[#2d3748]">
+                      Foto siap disimpan
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearPhoto}
+                    disabled={saving}
+                    aria-label="Hapus foto pratinjau"
+                    className="w-9 h-9 rounded-lg border border-[#e2e8f0] bg-white text-[#718096] hover:text-red-600 hover:border-red-200 flex items-center justify-center shrink-0 transition-colors"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <details>
+            <summary className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold">Detail tambahan (opsional)</summary>
+            <div className="space-y-3 px-3 pb-2">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#718096] mb-1.5">
+                Warna
+              </label>
+              <div className="flex flex-wrap gap-2 mb-2">
+                {QUICK_COLORS.map((c) => {
+                  const active = warna.trim().toLowerCase() === c.toLowerCase();
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setWarna(active ? "" : c)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                        active
+                          ? "bg-[#38b2ac] border-[#38b2ac] text-white"
+                          : "bg-white border-[#e2e8f0] text-[#2d3748] hover:border-[#4fd1c5]"
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                type="text"
+                value={warna}
+                maxLength={80}
+                onChange={(e) => setWarna(e.target.value)}
+                placeholder="Atau ketik warna lain (mis. Biru dongker)"
+                className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm text-[#2d3748] placeholder:text-[#a0aec0]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#2d3748] mb-1">
+                Ciri khusus
+              </label>
+              <input
+                type="text"
+                value={ciriKhusus}
+                maxLength={240}
+                onChange={(e) => setCiriKhusus(e.target.value)}
+                placeholder="Contoh: Bordir nama di kerah, kancing putih"
+                className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm text-[#2d3748] placeholder:text-[#a0aec0]"
+              />
+            </div>
+            </div>
+          </details>
+
+          {/* Tombol Simpan Utama */}
+          <div className="pt-2">
+            <button
+              type="submit"
+              disabled={saving || compressing}
+              className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#38b2ac] hover:bg-[#319795] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
+            >
+              {saving ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  <span>{saveStep || "Menyimpan…"}</span>
+                </>
+              ) : (
+                <span>Simpan Foto</span>
+              )}
+            </button>
+          </div>
+          </fieldset>
+        </form>
+      )}
+    </section>
+  );
+}

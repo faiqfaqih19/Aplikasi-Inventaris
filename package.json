@@ -16,13 +16,21 @@
     "cf": "cf",
     "db:migrate": "supabase migration up",
     "demo:setup": "node scripts/demo-bootstrap.mjs",
-    "test:phase1": "node --test scripts/phase1-integration.test.mjs"
+    "test:phase1": "node --test scripts/phase1-integration.test.mjs",
+    "test:phase2": "node --test scripts/phase2-integration.test.mjs",
+    "test:phase3": "node --test scripts/phase3-integration.test.mjs",
+    "test:phase4": "node --test scripts/phase4-integration.test.mjs",
+    "test:phase5": "node --test scripts/phase5-integration.test.mjs",
+    "test:phase6": "node --test scripts/phase6-integration.test.mjs",
+    "test:phase7": "node --test scripts/phase7-integration.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
     "aws4fetch": "1.0.20",
+    "lucide-react": "^1.86.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.0-rc.8",

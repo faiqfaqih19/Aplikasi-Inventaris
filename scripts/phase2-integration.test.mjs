@@ -1,0 +1,262 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { createClient } from "@supabase/supabase-js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const env = await readEnv(path.join(root, ".dev.vars"));
+const fixtures = JSON.parse(await readFile(path.join(root, ".local", "demo-credentials.json"), "utf8"));
+const supabaseUrl = env.SUPABASE_URL;
+const anonKey = env.SUPABASE_PUBLISHABLE_KEY;
+const workerUrl = process.env.INVENTARIS_WORKER_URL ?? "http://127.0.0.1:5173";
+
+for (const url of [supabaseUrl, workerUrl]) {
+  assert.ok(["127.0.0.1", "localhost", "::1"].includes(new URL(url).hostname), "Integration tests are restricted to loopback URLs.");
+}
+
+const users = ["admin@inventaris.test", "koordinator@inventaris.test", "musyrifah01@inventaris.test", "musyrifah02@inventaris.test"];
+const tokens = new Map();
+
+test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", async (t) => {
+  for (const email of users) {
+    const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await authClient.auth.signInWithPassword({ email, password: fixtures.password });
+    assert.ifError(error);
+    tokens.set(email, data.session.access_token);
+  }
+
+  const rooms = (await request("GET", "/api/kamar", "admin@inventaris.test")).body.data;
+  const students = (await request("GET", "/api/santri", "admin@inventaris.test")).body.data;
+  const categories = (await request("GET", "/api/kategori", "admin@inventaris.test")).body.data;
+
+  const k01 = rooms.find((r) => r.kode === "K01");
+  const k02 = rooms.find((r) => r.kode === "K02");
+  const santriK01 = students.find((s) => s.kamar_id === k01.id);
+  const santriK02 = students.find((s) => s.kamar_id === k02.id);
+  const category = categories.find((c) => c.aktif);
+  assert.ok(k01 && k02 && santriK01 && santriK02 && category);
+
+  let createdClothingId = "";
+  let createdPhotoId = "";
+
+  await t.test("musyrifah01 can add pakaian for Kamar 01 and cannot add for Kamar 02", async () => {
+    const ok = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
+      santri_id: santriK01.id,
+      kategori_id: category.id,
+      warna: "Biru Dongker",
+      motif: "Polos",
+      ciri_khusus: "Bordir nama di kerah",
+    });
+    assert.equal(ok.status, 201);
+    createdClothingId = ok.body.data.id;
+    assert.equal(ok.body.data.santri_id, santriK01.id);
+
+    const forbiddenRoom = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
+      santri_id: santriK02.id,
+      kategori_id: category.id,
+      warna: "Merah",
+    });
+    assert.equal(forbiddenRoom.status, 403);
+  });
+
+  await t.test("koordinator cannot create pakaian or initiate uploads", async () => {
+    const denied = await request("POST", "/api/pakaian", "koordinator@inventaris.test", {
+      santri_id: santriK01.id,
+      kategori_id: category.id,
+    });
+    assert.equal(denied.status, 403);
+  });
+
+  await t.test("upload rejects > 1 MB and accepts valid WebP into R2", async () => {
+    const oversizedInit = await request("POST", "/api/uploads/init", "musyrifah01@inventaris.test", {
+      pakaian_id: createdClothingId,
+      mime_type: "image/webp",
+      size_bytes: 1_000_001,
+    });
+    assert.equal(oversizedInit.status, 400);
+
+    const sampleWebp = new Uint8Array([
+      0x52, 0x49, 0x46, 0x46, 0x1a, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+      0x56, 0x50, 0x38, 0x20, 0x0e, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x9d,
+      0x01, 0x2a, 0x01, 0x00, 0x01, 0x00, 0x02, 0x00, 0x34, 0x25,
+    ]);
+
+    const init = await request("POST", "/api/uploads/init", "musyrifah01@inventaris.test", {
+      pakaian_id: createdClothingId,
+      mime_type: "image/webp",
+      size_bytes: sampleWebp.byteLength,
+    });
+    assert.equal(init.status, 201);
+    createdPhotoId = init.body.data.id;
+
+    const oversizedPut = await fetch(`${workerUrl}/api/uploads/${createdPhotoId}/file`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "image/webp",
+        Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}`,
+      },
+      body: new Uint8Array(1_000_005),
+    });
+    assert.equal(oversizedPut.status, 413);
+
+    const put = await fetch(`${workerUrl}/api/uploads/${createdPhotoId}/file`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "image/webp",
+        Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}`,
+      },
+      body: sampleWebp,
+    });
+    assert.equal(put.status, 200);
+
+    const complete = await request("POST", `/api/uploads/${createdPhotoId}/complete`, "musyrifah01@inventaris.test", {});
+    assert.equal(complete.status, 200);
+    assert.equal(complete.body.data.status_upload, "ready");
+    assert.equal(complete.body.data.size_bytes, sampleWebp.byteLength);
+  });
+
+  await t.test("complete rejects wrong checksum and stores server-computed SHA-256", async () => {
+    const bytes = new Uint8Array(64).fill(7);
+    const sha = createHash("sha256").update(bytes).digest("hex");
+    const uploadAs = async (checksum) => {
+      const init = await request("POST", "/api/uploads/init", "musyrifah01@inventaris.test", {
+        pakaian_id: createdClothingId,
+        mime_type: "image/webp",
+        size_bytes: bytes.byteLength,
+        checksum,
+      });
+      assert.equal(init.status, 201);
+      const put = await fetch(`${workerUrl}/api/uploads/${init.body.data.id}/file`, {
+        method: "PUT",
+        headers: { "Content-Type": "image/webp", Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
+        body: bytes,
+      });
+      assert.equal(put.status, 200);
+      return init.body.data.id;
+    };
+
+    const badId = await uploadAs("0".repeat(64));
+    const bad = await request("POST", `/api/uploads/${badId}/complete`, "musyrifah01@inventaris.test", { checksum: "0".repeat(64) });
+    assert.equal(bad.status, 400);
+    assert.match(bad.body.error, /Checksum foto tidak cocok/);
+
+    const goodId = await uploadAs(sha);
+    const good = await request("POST", `/api/uploads/${goodId}/complete`, "musyrifah01@inventaris.test", { checksum: sha });
+    assert.equal(good.status, 200);
+    assert.equal(good.body.data.status_upload, "ready");
+    assert.equal(good.body.data.checksum, sha);
+  });
+
+  await t.test("private photo read is allowed for Kamar 01 & Koordinator, denied for Kamar 02", async () => {
+    const okMusyrifah = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
+      headers: { Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
+    });
+    assert.equal(okMusyrifah.status, 200);
+    assert.equal(okMusyrifah.headers.get("content-type"), "image/webp");
+
+    const okCoord = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
+      headers: { Authorization: `Bearer ${tokens.get("koordinator@inventaris.test")}` },
+    });
+    assert.equal(okCoord.status, 200);
+
+    const deniedOtherRoom = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
+      headers: { Authorization: `Bearer ${tokens.get("musyrifah02@inventaris.test")}` },
+    });
+    assert.equal(deniedOtherRoom.status, 404);
+  });
+
+  await t.test("a completed photo cannot be overwritten", async () => {
+    const put = await fetch(`${workerUrl}/api/uploads/${createdPhotoId}/file`, {
+      method: "PUT",
+      headers: { "Content-Type": "image/webp", Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
+      body: new Uint8Array([0]),
+    });
+    assert.equal(put.status, 409);
+  });
+
+  await t.test("repeated complete on a ready photo is idempotent and never destroys it", async () => {
+    const again = await request("POST", `/api/uploads/${createdPhotoId}/complete`, "musyrifah01@inventaris.test", { checksum: "0".repeat(64) });
+    assert.equal(again.status, 200);
+    assert.equal(again.body.data.status_upload, "ready");
+    const read = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
+      headers: { Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
+    });
+    assert.equal(read.status, 200);
+  });
+
+  await t.test("photo delete is blocked outside the room and allowed inside it", async () => {
+    const outside = await request("DELETE", `/api/foto/${createdPhotoId}`, "musyrifah02@inventaris.test");
+    assert.equal(outside.status, 404);
+    const inside = await request("DELETE", `/api/foto/${createdPhotoId}`, "musyrifah01@inventaris.test");
+    assert.equal(inside.status, 200);
+  });
+
+  await t.test("koordinator can delete a room photo but cannot upload one", async () => {
+    const init = await request("POST", "/api/uploads/init", "musyrifah01@inventaris.test", {
+      pakaian_id: createdClothingId,
+      mime_type: "image/webp",
+      size_bytes: 1,
+    });
+    assert.equal(init.status, 201);
+    const fotoId = init.body.data.id;
+    const put = await fetch(`${workerUrl}/api/uploads/${fotoId}/file`, {
+      method: "PUT",
+      headers: { "Content-Type": "image/webp", Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
+      body: new Uint8Array([0]),
+    });
+    assert.equal(put.status, 200);
+    const complete = await request("POST", `/api/uploads/${fotoId}/complete`, "musyrifah01@inventaris.test", {});
+    assert.equal(complete.status, 200);
+
+    const denied = await request("POST", "/api/uploads/init", "koordinator@inventaris.test", {
+      pakaian_id: createdClothingId,
+      mime_type: "image/webp",
+      size_bytes: 1,
+    });
+    assert.equal(denied.status, 403);
+
+    const deleted = await request("DELETE", `/api/foto/${fotoId}`, "koordinator@inventaris.test");
+    assert.equal(deleted.status, 200);
+    const gone = await fetch(`${workerUrl}/api/foto/${fotoId}/file`, {
+      headers: { Authorization: `Bearer ${tokens.get("koordinator@inventaris.test")}` },
+    });
+    assert.equal(gone.status, 404);
+  });
+
+  await t.test("musyrifah01 can edit and archive clothing item", async () => {
+    const edited = await request("PATCH", `/api/pakaian/${createdClothingId}`, "musyrifah01@inventaris.test", {
+      warna: "Biru Tua",
+      status: "diarsipkan",
+    });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.body.data.warna, "Biru Tua");
+    assert.equal(edited.body.data.status, "diarsipkan");
+  });
+});
+
+async function request(method, route, email, body) {
+  const response = await fetch(`${workerUrl}${route}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${tokens.get(email)}`,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+async function readEnv(filePath) {
+  const out = {};
+  for (const line of (await readFile(filePath, "utf8")).split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq > 0) out[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
+  }
+  return out;
+}

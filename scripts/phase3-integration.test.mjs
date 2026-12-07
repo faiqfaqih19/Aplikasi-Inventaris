@@ -1,0 +1,146 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { createClient } from "@supabase/supabase-js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const env = await readEnv(path.join(root, ".dev.vars"));
+const fixtures = JSON.parse(await readFile(path.join(root, ".local", "demo-credentials.json"), "utf8"));
+const supabaseUrl = env.SUPABASE_URL;
+const anonKey = env.SUPABASE_PUBLISHABLE_KEY;
+const workerUrl = process.env.INVENTARIS_WORKER_URL ?? "http://127.0.0.1:5173";
+
+for (const url of [supabaseUrl, workerUrl]) {
+  assert.ok(["127.0.0.1", "localhost", "::1"].includes(new URL(url).hostname), "Integration tests are restricted to loopback URLs.");
+}
+
+const users = ["admin@inventaris.test", "koordinator@inventaris.test", "musyrifah01@inventaris.test", "musyrifah02@inventaris.test"];
+const tokens = new Map();
+
+test("Phase 3 verification workflow, dashboard, search, and audit log", async (t) => {
+  for (const email of users) {
+    const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await authClient.auth.signInWithPassword({ email, password: fixtures.password });
+    assert.ifError(error);
+    tokens.set(email, data.session.access_token);
+  }
+
+  const rooms = (await request("GET", "/api/kamar", "admin@inventaris.test")).body.data;
+  const students = (await request("GET", "/api/santri", "admin@inventaris.test")).body.data;
+  const categories = (await request("GET", "/api/kategori", "admin@inventaris.test")).body.data;
+  const k01 = rooms.find((r) => r.kode === "K01");
+  const santriK01 = students.find((s) => s.kamar_id === k01.id);
+  const category = categories.find((c) => c.aktif);
+  assert.ok(k01 && santriK01 && category);
+
+  // Ensure santriK01 has at least one active clothing item with a ready photo
+  const itemRes = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
+    santri_id: santriK01.id,
+    kategori_id: category.id,
+    warna: "Hijau Sage",
+    motif: "Garis",
+    ciri_khusus: "Tag Fase 3",
+  });
+  assert.equal(itemRes.status, 201);
+
+  await t.test("dashboard returns role-scoped totals and rooms", async () => {
+    const adminDash = await request("GET", "/api/dashboard", "admin@inventaris.test");
+    assert.equal(adminDash.status, 200);
+    assert.ok(adminDash.body.data.totals.santri >= 12);
+    assert.ok(adminDash.body.data.totals.pakaian_aktif >= 1);
+
+    const m1Dash = await request("GET", "/api/dashboard", "musyrifah01@inventaris.test");
+    assert.equal(m1Dash.status, 200);
+    assert.equal(m1Dash.body.data.rooms.length, 1);
+    assert.equal(m1Dash.body.data.rooms[0].kode, "K01");
+  });
+
+  await t.test("clothing search respects room scope", async () => {
+    const m1Search = await request("GET", "/api/pakaian/search?q=Hijau", "musyrifah01@inventaris.test");
+    assert.equal(m1Search.status, 200);
+    assert.ok(m1Search.body.data.some((row) => row.id === itemRes.body.data.id));
+
+    const m2Search = await request("GET", "/api/pakaian/search?q=Hijau", "musyrifah02@inventaris.test");
+    assert.equal(m2Search.status, 200);
+    assert.equal(m2Search.body.data.some((row) => row.id === itemRes.body.data.id), false);
+  });
+
+  await t.test("submit -> request revision -> resubmit -> approve workflow", async () => {
+    const koordinatorSubmit = await request("POST", `/api/santri/${santriK01.id}/submit`, "koordinator@inventaris.test", {});
+    assert.equal(koordinatorSubmit.status, 403);
+
+    const m2Submit = await request("POST", `/api/santri/${santriK01.id}/submit`, "musyrifah02@inventaris.test", {});
+    assert.equal(m2Submit.status, 403);
+
+    const m1Submit = await request("POST", `/api/santri/${santriK01.id}/submit`, "musyrifah01@inventaris.test", {});
+    assert.equal(m1Submit.status, 200);
+    assert.equal(m1Submit.body.data.status_pendataan, "menunggu_verifikasi");
+
+    const musyrifahVerify = await request("POST", `/api/santri/${santriK01.id}/verify`, "musyrifah01@inventaris.test", {
+      status: "disetujui",
+    });
+    assert.equal(musyrifahVerify.status, 403);
+
+    const rejectWithoutNote = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
+      status: "perlu_perbaikan",
+    });
+    assert.equal(rejectWithoutNote.status, 400);
+
+    const rejectWithNote = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
+      status: "perlu_perbaikan",
+      catatan: "Tambahkan foto tampak belakang",
+    });
+    assert.equal(rejectWithNote.status, 200);
+    assert.equal(rejectWithNote.body.data.santri.status_pendataan, "perlu_perbaikan");
+
+    const resubmit = await request("POST", `/api/santri/${santriK01.id}/submit`, "musyrifah01@inventaris.test", {});
+    assert.equal(resubmit.status, 200);
+    assert.equal(resubmit.body.data.status_pendataan, "menunggu_verifikasi");
+
+    const approve = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
+      status: "disetujui",
+      catatan: "Sudah lengkap",
+    });
+    assert.equal(approve.status, 200);
+    assert.equal(approve.body.data.santri.status_pendataan, "terverifikasi");
+
+    const history = await request("GET", `/api/verifikasi?santri_id=${santriK01.id}`, "musyrifah01@inventaris.test");
+    assert.equal(history.status, 200);
+    assert.ok(history.body.data.length >= 2);
+  });
+
+  await t.test("audit log is admin-only", async () => {
+    const denied = await request("GET", "/api/audit", "koordinator@inventaris.test");
+    assert.equal(denied.status, 403);
+
+    const adminAudit = await request("GET", "/api/audit", "admin@inventaris.test");
+    assert.equal(adminAudit.status, 200);
+    assert.ok(adminAudit.body.data.length > 0);
+  });
+});
+
+async function request(method, route, email, body) {
+  const response = await fetch(`${workerUrl}${route}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${tokens.get(email)}`,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+async function readEnv(filePath) {
+  const out = {};
+  for (const line of (await readFile(filePath, "utf8")).split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq > 0) out[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
+  }
+  return out;
+}

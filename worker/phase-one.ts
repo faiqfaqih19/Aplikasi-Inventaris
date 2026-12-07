@@ -1,14 +1,41 @@
 import { createClient, type PostgrestError, type SupabaseClient } from "@supabase/supabase-js";
 import { readStudentCsv, type ImportIssue } from "./csv";
 
+export interface R2ObjectLike {
+  size: number;
+  body: ReadableStream<Uint8Array>;
+}
+
+import type { AiRunner, ImageTransformer } from "./warna-ai";
+
+export interface R2BucketLike {
+  put(
+    key: string,
+    value: ArrayBuffer | ArrayBufferView | ReadableStream<Uint8Array> | string | null,
+    options?: { httpMetadata?: { contentType?: string } },
+  ): Promise<unknown>;
+  head(key: string): Promise<{ size: number } | null>;
+  get(key: string): Promise<R2ObjectLike | null>;
+  delete(key: string | string[]): Promise<void>;
+}
+
 export type PhaseOneEnv = {
   SUPABASE_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
   SUPABASE_SECRET_KEY?: string;
+  PHOTOS?: R2BucketLike;
+  DRIVE_SYNC?: { send(message: unknown): Promise<void> };
+  GOOGLE_DRIVE_CLIENT_ID?: string;
+  GOOGLE_DRIVE_CLIENT_SECRET?: string;
+  GOOGLE_DRIVE_REFRESH_TOKEN?: string;
+  GOOGLE_DRIVE_ROOT_FOLDER_ID?: string;
+  WARNA_AI?: { send(message: unknown): Promise<void> };
+  AI?: AiRunner;
+  IMAGES?: ImageTransformer;
 };
 
 type Role = "admin" | "koordinator" | "musyrifah";
-type Profile = { user_id: string; nama: string; email: string; role: Role; aktif: boolean };
+export type Profile = { user_id: string; nama: string; email: string; role: Role; aktif: boolean };
 type Payload = Record<string, unknown>;
 type FieldRule = (value: unknown) => unknown;
 type Rules = Record<string, FieldRule>;
@@ -18,13 +45,13 @@ const staffColumns = "user_id,nama,email,role,aktif";
 const pageSize = 500;
 const maxRequestBytes = 1_048_576;
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
   }
 }
 
-const jsonHeaders = {
+export const jsonHeaders = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
 };
@@ -33,10 +60,10 @@ const clientOptions = {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 };
 
-const respond = (data: unknown, status = 200) => Response.json({ data }, { status, headers: jsonHeaders });
-const fail = (status: number, error: string) => Response.json({ error }, { status, headers: jsonHeaders });
+export const respond = (data: unknown, status = 200) => Response.json({ data }, { status, headers: jsonHeaders });
+export const fail = (status: number, error: string) => Response.json({ error }, { status, headers: jsonHeaders });
 
-const fieldText = (max: number) => (value: unknown) => {
+export const fieldText = (max: number) => (value: unknown) => {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max || value.includes("\0")) {
     throw new HttpError(400, `Wajib diisi, maksimal ${max} karakter.`);
   }
@@ -51,7 +78,7 @@ const fieldBoolean: FieldRule = (value) => {
   if (typeof value !== "boolean") throw new HttpError(400, "Harus berupa status aktif atau nonaktif.");
   return value;
 };
-const fieldUuid = (value: unknown) => {
+export const fieldUuid = (value: unknown) => {
   if (typeof value !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)) {
     throw new HttpError(400, "ID tidak valid.");
   }
@@ -118,7 +145,7 @@ function useFields(body: Payload, rules: Rules, required: readonly string[] = []
   return values;
 }
 
-async function readBody(request: Request): Promise<Payload> {
+export async function readBody(request: Request): Promise<Payload> {
   if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
     throw new HttpError(415, "Gunakan isi permintaan JSON.");
   }
@@ -152,7 +179,7 @@ async function readBody(request: Request): Promise<Payload> {
   throw new HttpError(400, "Isi permintaan harus berupa objek JSON.");
 }
 
-function checkDb(error: PostgrestError | null): void {
+export function checkDb(error: PostgrestError | null): void {
   if (!error) return;
 
   switch (error.code) {
@@ -188,7 +215,7 @@ function requireAdmin(profile: Profile) {
   if (profile.role !== "admin") throw new HttpError(403, "Tindakan ini hanya tersedia untuk admin.");
 }
 
-async function authorize(request: Request, env: PhaseOneEnv) {
+export async function authorize(request: Request, env: PhaseOneEnv) {
   const token = request.headers.get("Authorization")?.match(/^Bearer ([^\s,]+)$/i)?.[1];
   if (!token) throw new HttpError(401, "Silakan masuk untuk melanjutkan.");
   if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
@@ -210,11 +237,18 @@ async function authorize(request: Request, env: PhaseOneEnv) {
   return { db, profile };
 }
 
+export function createServiceDb(env: PhaseOneEnv): SupabaseClient {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
+    throw new HttpError(503, "Layanan database admin belum dikonfigurasi.");
+  }
+  return createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, clientOptions);
+}
+
 function serviceClient(env: PhaseOneEnv) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
     throw new HttpError(503, "Pengelolaan akun belum dikonfigurasi.");
   }
-  return createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, clientOptions);
+  return createServiceDb(env);
 }
 
 async function list(db: SupabaseClient, table: string, columns: string, sorting: string[]) {
@@ -230,9 +264,68 @@ async function list(db: SupabaseClient, table: string, columns: string, sorting:
   }
 }
 
-async function handleResource(request: Request, path: string[], info: Resource, db: SupabaseClient, profile: Profile) {
+async function deleteStudent(env: PhaseOneEnv, db: SupabaseClient, santriId: string) {
+  const found = await db.from("santri").select("id").eq("id", santriId).maybeSingle();
+  checkDb(found.error);
+  if (!found.data) return fail(404, "Data tidak ditemukan.");
+
+  const service = createServiceDb(env);
+  const items = await service.from("pakaian").select("id,foto_pakaian(id,r2_key)").eq("santri_id", santriId);
+  checkDb(items.error);
+  const clothingIds: string[] = [];
+  const photoIds: string[] = [];
+  const r2Keys: string[] = [];
+  for (const item of (items.data ?? []) as { id: string; foto_pakaian: { id: string; r2_key: string }[] | null }[]) {
+    clothingIds.push(item.id);
+    for (const foto of item.foto_pakaian ?? []) {
+      photoIds.push(foto.id);
+      r2Keys.push(foto.r2_key);
+    }
+  }
+
+  if (photoIds.length) {
+    checkDb((await service.from("sync_jobs").delete().in("foto_id", photoIds)).error);
+    checkDb((await service.from("foto_pakaian").delete().in("id", photoIds)).error);
+  }
+  if (clothingIds.length) checkDb((await service.from("pakaian").delete().in("id", clothingIds)).error);
+  checkDb((await service.from("verifikasi").delete().eq("santri_id", santriId)).error);
+  checkDb((await service.from("santri").delete().eq("id", santriId)).error);
+
+  // Best-effort R2 cleanup: database rows are already gone.
+  for (let i = 0; i < r2Keys.length; i += 1000) {
+    try {
+      await env.PHOTOS?.delete(r2Keys.slice(i, i + 1000));
+    } catch {
+      console.error("Inventaris R2 cleanup failed");
+    }
+  }
+  return respond({ id: santriId, deleted: true });
+}
+
+async function handleResource(
+  request: Request,
+  path: string[],
+  info: Resource,
+  env: PhaseOneEnv,
+  db: SupabaseClient,
+  profile: Profile,
+) {
   const id = path[1];
   if (path.length > 2) return fail(404, "Rute tidak ditemukan.");
+
+  if (request.method === "DELETE" && id) {
+    requireAdmin(profile);
+    const targetId = fieldUuid(id);
+    if (info.table === "santri") return await deleteStudent(env, db, targetId);
+    const { data, error } = await db.from(info.table).delete().eq(info.id, targetId).select(info.id).maybeSingle();
+    if (error?.code === "23503") {
+      throw new HttpError(409, info.table === "kamar"
+        ? "Kamar masih memiliki santri. Pindahkan atau hapus santri terlebih dahulu."
+        : "Kategori masih digunakan pada data pakaian. Nonaktifkan kategori jika tidak dipakai lagi.");
+    }
+    checkDb(error);
+    return data ? respond({ id: targetId, deleted: true }) : fail(404, "Data tidak ditemukan.");
+  }
 
   if (request.method === "GET") {
     if (!id) return respond(await list(db, info.table, info.columns, [info.sorting, info.id]));
@@ -368,7 +461,7 @@ export async function phaseOne(request: Request, pathname: string, env: PhaseOne
     if (name === "penugasan") return await handleAssignments(request, path, db, profile);
     if (name === "staff") return await handleStaff(request, path, env, db, profile);
     if (Object.hasOwn(resources, name)) {
-      return await handleResource(request, path, resources[name as keyof typeof resources], db, profile);
+      return await handleResource(request, path, resources[name as keyof typeof resources], env, db, profile);
     }
     return fail(404, "Rute tidak ditemukan.");
   } catch (error) {
