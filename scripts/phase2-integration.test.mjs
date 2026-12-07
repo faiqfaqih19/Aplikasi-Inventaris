@@ -195,6 +195,40 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     assert.equal(inside.status, 200);
   });
 
+  await t.test("deleting the last photo clears the stored AI color", async () => {
+    const created = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
+      santri_id: santriK01.id,
+      kategori_id: category.id,
+      warna: "",
+      motif: "",
+    });
+    assert.equal(created.status, 201);
+    const pakaianId = created.body.data.id;
+    const init = await request("POST", "/api/uploads/init", "musyrifah01@inventaris.test", {
+      pakaian_id: pakaianId,
+      mime_type: "image/webp",
+      size_bytes: 1,
+    });
+    assert.equal(init.status, 201);
+    const fotoId = init.body.data.id;
+
+    // Simulasikan hasil analisis warna AI yang sudah tersimpan untuk pakaian ini.
+    const secretKey = env.SUPABASE_SECRET_KEY;
+    const seeded = await fetch(`${supabaseUrl}/rest/v1/pakaian?id=eq.${pakaianId}`, {
+      method: "PATCH",
+      headers: { apikey: secretKey, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ warna_ai: "Biru", warna_ai_status: "done" }),
+    });
+    assert.ok(seeded.ok, `seed warna_ai gagal: HTTP ${seeded.status}`);
+
+    const deleted = await request("DELETE", `/api/foto/${fotoId}`, "musyrifah01@inventaris.test");
+    assert.equal(deleted.status, 200);
+    const clothing = await request("GET", `/api/pakaian/${pakaianId}`, "musyrifah01@inventaris.test");
+    assert.equal(clothing.status, 200);
+    assert.equal(clothing.body.data.warna_ai, null);
+    assert.equal(clothing.body.data.warna_ai_status, null);
+  });
+
   await t.test("koordinator can delete a room photo but cannot upload one", async () => {
     const init = await request("POST", "/api/uploads/init", "musyrifah01@inventaris.test", {
       pakaian_id: createdClothingId,
@@ -235,6 +269,51 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     assert.equal(edited.status, 200);
     assert.equal(edited.body.data.warna, "Biru Tua");
     assert.equal(edited.body.data.status, "diarsipkan");
+  });
+
+  await t.test("koordinator and out-of-room musyrifah cannot delete clothing item", async () => {
+    const denied = await request("DELETE", `/api/pakaian/${createdClothingId}`, "koordinator@inventaris.test");
+    assert.equal(denied.status, 403);
+    const outside = await request("DELETE", `/api/pakaian/${createdClothingId}`, "musyrifah02@inventaris.test");
+    assert.equal(outside.status, 404);
+    const still = await request("GET", `/api/pakaian/${createdClothingId}`, "musyrifah01@inventaris.test");
+    assert.equal(still.status, 200);
+  });
+
+  await t.test("musyrifah01 deletes clothing item with its photo from R2 and DB", async () => {
+    const created = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
+      santri_id: santriK01.id,
+      kategori_id: category.id,
+      warna: "Hijau",
+    });
+    assert.equal(created.status, 201);
+    const pakaianId = created.body.data.id;
+    const init = await request("POST", "/api/uploads/init", "musyrifah01@inventaris.test", {
+      pakaian_id: pakaianId,
+      mime_type: "image/webp",
+      size_bytes: 1,
+    });
+    assert.equal(init.status, 201);
+    const fotoId = init.body.data.id;
+    const put = await fetch(`${workerUrl}/api/uploads/${fotoId}/file`, {
+      method: "PUT",
+      headers: { "Content-Type": "image/webp", Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
+      body: new Uint8Array([0]),
+    });
+    assert.equal(put.status, 200);
+    const complete = await request("POST", `/api/uploads/${fotoId}/complete`, "musyrifah01@inventaris.test", {});
+    assert.equal(complete.status, 200);
+
+    const deleted = await request("DELETE", `/api/pakaian/${pakaianId}`, "musyrifah01@inventaris.test");
+    assert.equal(deleted.status, 200);
+    assert.deepEqual(deleted.body.data, { id: pakaianId, deleted: true });
+
+    const gone = await request("GET", `/api/pakaian/${pakaianId}`, "musyrifah01@inventaris.test");
+    assert.equal(gone.status, 404);
+    const file = await fetch(`${workerUrl}/api/foto/${fotoId}/file`, {
+      headers: { Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
+    });
+    assert.equal(file.status, 404);
   });
 });
 

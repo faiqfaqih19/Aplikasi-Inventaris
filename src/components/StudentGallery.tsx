@@ -140,6 +140,7 @@ export function StudentGallery({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingPhotoId, setDeletingPhotoId] = useState("");
+  const [deletingItemId, setDeletingItemId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [filterCategory, setFilterCategory] = useState("");
@@ -344,6 +345,24 @@ export function StudentGallery({
     }
   };
 
+  const deleteItem = async (item: ClothingItem) => {
+    const photoCount = item.foto_pakaian?.length ?? 0;
+    const suffix = photoCount ? ` Semua foto (${photoCount}) ikut terhapus.` : "";
+    if (!window.confirm(`Hapus pakaian ini secara permanen?${suffix} Tindakan ini tidak bisa dibatalkan.`)) return;
+    setDeletingItemId(item.id);
+    setError("");
+    setNotice("");
+    try {
+      await api(`/api/pakaian/${item.id}`, { method: "DELETE" });
+      setNotice("Pakaian berhasil dihapus.");
+      await Promise.all([loadItems(), onStudentUpdated()]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Pakaian gagal dihapus.");
+    } finally {
+      setDeletingItemId("");
+    }
+  };
+
   const deletePhoto = async (photo: PhotoItem) => {
     if (!window.confirm("Hapus foto pakaian ini secara permanen?")) return;
     setDeletingPhotoId(photo.id);
@@ -525,7 +544,7 @@ export function StudentGallery({
                   <div className="clothing-details">
                     <div>
                       <small>Warna</small>
-                      <strong>{item.warna || (item.warna_ai ? `${item.warna_ai} (AI)` : "—")}</strong>
+                      <strong>{item.warna || item.warna_ai || "—"}</strong>
                     </div>
                     <div>
                       <small>Motif</small>
@@ -566,6 +585,14 @@ export function StudentGallery({
                               onClick={() => void toggleArchive(item)}
                             >
                               {item.status === "aktif" ? "Arsipkan" : "Aktifkan"}
+                            </button>
+                            <button
+                              type="button"
+                              className="text-button danger-text"
+                              disabled={Boolean(deletingItemId) || Boolean(deletingPhotoId)}
+                              onClick={() => void deleteItem(item)}
+                            >
+                              {deletingItemId === item.id ? "Menghapus…" : "Hapus"}
                             </button>
                           </>
                         )}

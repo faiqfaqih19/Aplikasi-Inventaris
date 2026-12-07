@@ -92,9 +92,37 @@ async function listClothing(request: Request, db: SupabaseClient) {
   }
 }
 
-async function handleClothing(request: Request, path: string[], db: SupabaseClient, profile: Profile) {
+async function deleteClothing(env: PhaseOneEnv, db: SupabaseClient, profile: Profile, id: string) {
+  requireRecorder(profile);
+  // Otorisasi lewat db user (RLS kamar). Penghapusan foto dan pakaian memakai service DB
+  // agar foto di luar RLS tidak menahan FK restrict.
+  const { data: item, error } = await db.from("pakaian").select("id").eq("id", id).maybeSingle();
+  checkDb(error);
+  if (!item) return fail(404, "Data pakaian tidak ditemukan atau di luar akses kamar Anda.");
+
+  const service = createServiceDb(env);
+  const { data: photos, error: photoError } = await service.from("foto_pakaian").select("id,r2_key").eq("pakaian_id", id);
+  checkDb(photoError);
+  const photoIds = (photos ?? []).map((p) => p.id);
+  if (photoIds.length) {
+    checkDb((await service.from("sync_jobs").delete().in("foto_id", photoIds)).error);
+    checkDb((await service.from("foto_pakaian").delete().in("id", photoIds)).error);
+  }
+  checkDb((await service.from("pakaian").delete().eq("id", id)).error);
+
+  // Best-effort R2 cleanup: baris database sudah terhapus.
+  try {
+    if (photos?.length) await env.PHOTOS?.delete(photos.map((p) => p.r2_key));
+  } catch {
+    console.error("Inventaris R2 cleanup failed");
+  }
+  return respond({ id, deleted: true });
+}
+
+async function handleClothing(request: Request, path: string[], env: PhaseOneEnv, db: SupabaseClient, profile: Profile) {
   const id = path[1];
   if (path.length > 2) return fail(404, "Rute tidak ditemukan.");
+  if (request.method === "DELETE" && id) return await deleteClothing(env, db, profile, fieldUuid(id));
 
   if (request.method === "GET") {
     if (!id) return respond(await listClothing(request, db));
@@ -332,7 +360,7 @@ async function handlePhotoRead(request: Request, path: string[], env: PhaseOneEn
     const fotoId = fieldUuid(path[1]);
     const { data: foto, error: fotoError } = await db
       .from("foto_pakaian")
-      .select("id,r2_key")
+      .select("id,r2_key,pakaian_id")
       .eq("id", fotoId)
       .maybeSingle();
     checkDb(fotoError);
@@ -341,6 +369,16 @@ async function handlePhotoRead(request: Request, path: string[], env: PhaseOneEn
     const service = createServiceDb(env);
     checkDb((await service.from("sync_jobs").delete().eq("foto_id", fotoId)).error);
     checkDb((await service.from("foto_pakaian").delete().eq("id", fotoId)).error);
+    // Hasil warna AI berasal dari foto; tanpa foto tersisa, hasil itu tidak lagi didukung.
+    // ponytail: saat masih ada foto lain, hasil AI dibiarkan walau bisa berasal dari foto yang dihapus. Tambah kolom sumber foto bila perlu.
+    const { count, error: countError } = await service
+      .from("foto_pakaian")
+      .select("id", { count: "exact", head: true })
+      .eq("pakaian_id", foto.pakaian_id);
+    checkDb(countError);
+    if (count === 0) {
+      checkDb((await service.from("pakaian").update({ warna_ai: null, warna_ai_status: null }).eq("id", foto.pakaian_id)).error);
+    }
     try {
       await env.PHOTOS?.delete(foto.r2_key);
     } catch {
@@ -384,7 +422,7 @@ export async function phaseTwo(request: Request, pathname: string, env: PhaseOne
 
   try {
     const { db, profile } = await authorize(request, env);
-    if (name === "pakaian") return await handleClothing(request, path, db, profile);
+    if (name === "pakaian") return await handleClothing(request, path, env, db, profile);
     if (name === "uploads") return await handleUploads(request, path, env, db, profile);
     if (name === "foto") return await handlePhotoRead(request, path, env, db);
     return fail(404, "Rute tidak ditemukan.");
