@@ -187,6 +187,20 @@ function buildMultipartBody(
   return body.buffer;
 }
 
+// Hapus file salinan di Drive. Ponytail: sekali coba tanpa antrean retry; gagal hanya dicatat.
+export async function deleteDriveFile(env: PhaseOneEnv, driveFileId: string | null): Promise<void> {
+  if (!driveFileId || !isDriveConfigured(env)) return;
+  const accessToken = await getGoogleAccessToken(env);
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?supportsAllDrives=true`,
+    { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+  // 404 berarti sudah tidak ada di Drive; itu hasil yang diinginkan.
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Hapus file Drive gagal (HTTP ${res.status}).`);
+  }
+}
+
 async function uploadFileToDrive(
   accessToken: string,
   params: {

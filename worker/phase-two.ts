@@ -1,6 +1,6 @@
 import { enqueueWarnaAi } from "./warna-queue";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { enqueuePhotoSync } from "./phase-five";
+import { deleteDriveFile, enqueuePhotoSync } from "./phase-five";
 import {
   authorize,
   checkDb,
@@ -360,7 +360,7 @@ async function handlePhotoRead(request: Request, path: string[], env: PhaseOneEn
     const fotoId = fieldUuid(path[1]);
     const { data: foto, error: fotoError } = await db
       .from("foto_pakaian")
-      .select("id,r2_key,pakaian_id")
+      .select("id,r2_key,pakaian_id,drive_file_id")
       .eq("id", fotoId)
       .maybeSingle();
     checkDb(fotoError);
@@ -383,6 +383,12 @@ async function handlePhotoRead(request: Request, path: string[], env: PhaseOneEn
       await env.PHOTOS?.delete(foto.r2_key);
     } catch {
       console.error("Inventaris R2 cleanup failed");
+    }
+    // Salinan Drive tidak boleh tertinggal. Gagal dicatat, tidak membatalkan penghapusan DB.
+    try {
+      await deleteDriveFile(env, foto.drive_file_id);
+    } catch {
+      console.error("Inventaris Drive cleanup failed");
     }
     return respond({ id: fotoId, deleted: true });
   }
