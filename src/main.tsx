@@ -408,7 +408,7 @@ function App() {
         (s) =>
           (!filterRoom || s.kamar_id === filterRoom) &&
           (!filterClass || s.kelas === filterClass) &&
-          (!filterStatus || s.status_pendataan === filterStatus) &&
+          (!filterStatus || s.status_pendataan === (filterStatus === "belum_difoto" ? "belum_dimulai" : filterStatus)) &&
           [s.nama, s.kode, s.kelas, roomName(s.kamar_id)].some((v) =>
             v.toLowerCase().includes(query.toLowerCase()),
           ),
@@ -849,6 +849,7 @@ function App() {
                       {v}
                     </option>
                   ))}
+                  <option value="belum_difoto">Belum difoto</option>
                 </select>
                 <select
                   aria-label="Jumlah baris per halaman"
