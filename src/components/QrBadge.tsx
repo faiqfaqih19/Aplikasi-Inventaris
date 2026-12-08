@@ -385,7 +385,7 @@ export function QrBadge({
   const dim = matrix.length + quiet * 2;
 
   return (
-    <div className="qr-badge-card flex flex-col gap-4 rounded-card border border-line bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
+    <div className="qr-badge-card qr-print-card flex flex-col gap-4 rounded-card border border-line bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
         <div className="flex shrink-0 items-center justify-center rounded-box border border-line bg-white p-2.5">
           {error ? (
