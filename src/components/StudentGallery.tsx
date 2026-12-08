@@ -183,6 +183,21 @@ export function StudentGallery({
     void loadItems();
   }, [loadItems, refreshTick]);
 
+  // Polling ringan: hanya saat ada foto masih pending, berhenti otomatis saat semua ready/failed.
+  // ponytail: interval tetap 5 detik tanpa backoff; cukup untuk satu kamar, bukan untuk banyak pengguna.
+  const hasPending = items.some((item) =>
+    item.foto_pakaian?.some((f) => f.status_upload === "pending"),
+  );
+  useEffect(() => {
+    if (!hasPending) return;
+    const id = window.setInterval(() => {
+      void api<ClothingItem[]>(`/api/pakaian?santri_id=${student.id}`)
+        .then((data) => setItems(data))
+        .catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [hasPending, api, student.id]);
+
   useEffect(() => {
     return () => {
       if (compressed?.previewUrl) URL.revokeObjectURL(compressed.previewUrl);
