@@ -1,3 +1,5 @@
+import { checkPhotoQuality, type PhotoWarning } from "./photo-quality";
+
 export type CompressedPhoto = {
   blob: Blob;
   mimeType: "image/webp";
@@ -6,6 +8,7 @@ export type CompressedPhoto = {
   height: number;
   checksum: string;
   previewUrl: string;
+  warnings: PhotoWarning[];
 };
 
 const maxPhotoBytes = 1_000_000;
@@ -64,6 +67,9 @@ export async function compressPhotoToWebp(file: File): Promise<CompressedPhoto> 
         const blob = await canvasToWebp(canvas, quality);
         if (blob.size > 0 && blob.size <= maxPhotoBytes) {
           const checksum = await sha256Hex(blob);
+          // Pemeriksaan dari piksel canvas yang sama dengan hasil kompresi. Hanya peringatan.
+          const pixels = ctx.getImageData(0, 0, width, height).data;
+          const warnings = checkPhotoQuality(pixels, width, height);
           return {
             blob,
             mimeType: "image/webp",
@@ -72,6 +78,7 @@ export async function compressPhotoToWebp(file: File): Promise<CompressedPhoto> 
             height,
             checksum,
             previewUrl: URL.createObjectURL(blob),
+            warnings,
           };
         }
       }

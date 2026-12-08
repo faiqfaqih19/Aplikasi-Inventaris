@@ -517,6 +517,13 @@ export function QuickPhotoCapture({
                     <p className="text-xs font-bold text-[#2d3748]">
                       Foto siap disimpan
                     </p>
+                    {compressed.warnings.length > 0 && (
+                      <p className="mt-1 text-[11px] font-medium text-amber-700" role="status">
+                        {compressed.warnings.includes("gelap") && "Foto terlihat gelap. "}
+                        {compressed.warnings.includes("buram") && "Foto terlihat buram. "}
+                        Anda tetap bisa menyimpan, tapi pertimbangkan ambil ulang.
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
