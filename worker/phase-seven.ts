@@ -10,7 +10,7 @@ import { authorize, checkDb, fail, fieldUuid, HttpError, respond, type PhaseOneE
 const pageSize = 500;
 const roomFields = "id,kode,nama";
 const studentFields = "id,kode,nama,kelas,kamar_id,status_pendataan,updated_at";
-const categoryFields = "id,nama,aktif";
+const categoryFields = "id,nama,aktif,batas_jumlah";
 const clothingFields = "id,santri_id,kategori_id,warna,motif,ciri_khusus,status,created_at,updated_at,foto_pakaian(id,pakaian_id,mime_type,size_bytes,status_upload,sync_status,created_at)";
 const verificationFields = "id,santri_id,verifier_id,status,catatan,created_at";
 
@@ -21,7 +21,7 @@ const datasets = ["santri", "matriks", "pakaian", "anomali"] as const;
 
 type Room = Pick<EnrichedRoom, "id" | "kode" | "nama">;
 type Student = Pick<EnrichedStudent, "id" | "kode" | "nama" | "kelas" | "kamar_id" | "status_pendataan" | "updated_at">;
-type Category = Pick<EnrichedCategory, "id" | "nama" | "aktif">;
+type Category = Pick<EnrichedCategory, "id" | "nama" | "aktif"> & { batas_jumlah: number | null };
 type Clothing = Omit<StudentDetailClothing, "kategori_nama" | "foto_pakaian"> & { foto_pakaian: StudentDetailPhoto[] | null };
 type Verification = Omit<StudentDetailVerification, "verifier_nama">;
 type Staff = AdminDatabaseExtra["staff"][number];

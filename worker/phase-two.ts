@@ -119,6 +119,29 @@ async function deleteClothing(env: PhaseOneEnv, db: SupabaseClient, profile: Pro
   return respond({ id, deleted: true });
 }
 
+// Batas jumlah pakaian aktif per santri dan kategori (dari formulir). Kategori tanpa batas dilewati.
+async function enforceClothingLimit(db: SupabaseClient, santriId: string, kategoriId: string) {
+  const { data: kategori, error: kError } = await db
+    .from("kategori_pakaian")
+    .select("nama,batas_jumlah")
+    .eq("id", kategoriId)
+    .maybeSingle();
+  checkDb(kError);
+  const limit = kategori?.batas_jumlah;
+  if (limit === null || limit === undefined) return;
+
+  const { count, error } = await db
+    .from("pakaian")
+    .select("id", { count: "exact", head: true })
+    .eq("santri_id", santriId)
+    .eq("kategori_id", kategoriId)
+    .eq("status", "aktif");
+  checkDb(error);
+  if ((count ?? 0) >= limit) {
+    throw new HttpError(409, `Batas ${kategori?.nama} untuk santri ini ${limit} buah sudah tercapai.`);
+  }
+}
+
 async function handleClothing(request: Request, path: string[], env: PhaseOneEnv, db: SupabaseClient, profile: Profile) {
   const id = path[1];
   if (path.length > 2) return fail(404, "Rute tidak ditemukan.");
@@ -156,6 +179,7 @@ async function handleClothing(request: Request, path: string[], env: PhaseOneEnv
     }
     values.santri_id = fieldUuid(body.santri_id);
     values.kategori_id = fieldUuid(body.kategori_id);
+    await enforceClothingLimit(db, values.santri_id as string, values.kategori_id as string);
   } else if (Object.hasOwn(body, "kategori_id")) {
     values.kategori_id = fieldUuid(body.kategori_id);
   }

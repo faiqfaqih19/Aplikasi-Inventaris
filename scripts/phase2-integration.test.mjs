@@ -271,6 +271,30 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     assert.equal(edited.body.data.status, "diarsipkan");
   });
 
+  await t.test("pakaian per kategori dibatasi sesuai batas_jumlah, arsip tidak dihitung", async () => {
+    // Setup tes: kategori lokal dengan batas 1 (dibuat di DB lokal, bukan produksi).
+    const limited = (await request("GET", "/api/kategori", "admin@inventaris.test")).body.data.find((c) => c.aktif && c.batas_jumlah === 1);
+    assert.ok(limited, "butuh kategori aktif dengan batas_jumlah = 1 di DB lokal");
+    const katId = limited.id;
+
+    const first = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
+      santri_id: santriK01.id, kategori_id: katId, warna: "Biru", motif: "", ciri_khusus: "",
+    });
+    assert.equal(first.status, 201);
+    const second = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
+      santri_id: santriK01.id, kategori_id: katId, warna: "Merah", motif: "", ciri_khusus: "",
+    });
+    assert.equal(second.status, 409);
+
+    await request("PATCH", `/api/pakaian/${first.body.data.id}`, "musyrifah01@inventaris.test", { status: "diarsipkan" });
+    const third = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
+      santri_id: santriK01.id, kategori_id: katId, warna: "Hijau", motif: "", ciri_khusus: "",
+    });
+    assert.equal(third.status, 201, "setelah diarsipkan slot harus kembali kosong");
+    // Bersihkan slot agar tes lain di kategori yang sama tidak terkena batas.
+    await request("PATCH", `/api/pakaian/${third.body.data.id}`, "musyrifah01@inventaris.test", { status: "diarsipkan" });
+  });
+
   await t.test("koordinator and out-of-room musyrifah cannot delete clothing item", async () => {
     const denied = await request("DELETE", `/api/pakaian/${createdClothingId}`, "koordinator@inventaris.test");
     assert.equal(denied.status, 403);

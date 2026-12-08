@@ -123,7 +123,7 @@ function resource(table: string, columns: string, sorting: string, rules: Rules,
 const resources = {
   kamar: resource("kamar", "id,kode,nama", "kode", roomRules),
   santri: resource("santri", "id,kode,nama,kelas,kamar_id,status_pendataan", "kode", studentRules),
-  kategori: resource("kategori_pakaian", "id,nama,aktif", "nama", categoryRules, ["nama"]),
+  kategori: resource("kategori_pakaian", "id,nama,aktif,batas_jumlah", "nama", categoryRules, ["nama"]),
 } satisfies Record<string, Resource>;
 
 function useFields(body: Payload, rules: Rules, required: readonly string[] = []): Payload {
