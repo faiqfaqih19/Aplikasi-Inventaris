@@ -30,6 +30,7 @@ export type ClothingSearchItem = {
   santri_id: string;
   kategori_id: string;
   warna: string | null;
+  warna_ai?: string | null;
   motif: string | null;
   ciri_khusus: string | null;
   status: "aktif" | "diarsipkan";
@@ -743,7 +744,7 @@ export function ClothingSearch({
                     <div className="clothing-details">
                       <div>
                         <small>Warna</small>
-                        <strong>{item.warna || "—"}</strong>
+                        <strong>{item.warna || item.warna_ai || "—"}</strong>
                       </div>
                       <div>
                         <small>Motif</small>

@@ -55,6 +55,7 @@ type PakaianSearchRow = {
   santri_id: string;
   kategori_id: string;
   warna: string | null;
+  warna_ai: string | null;
   motif: string | null;
   ciri_khusus: string | null;
   status: string;
@@ -296,7 +297,7 @@ async function handlePakaianSearch(request: Request, db: SupabaseClient) {
   }
 
   const selectCols =
-    "id,santri_id,kategori_id,warna,motif,ciri_khusus,status,created_by,created_at,updated_at,santri!inner(id,kode,nama,kelas,kamar_id,status_pendataan),foto_pakaian(id,pakaian_id,mime_type,size_bytes,status_upload,sync_status,created_at)";
+    "id,santri_id,kategori_id,warna,warna_ai,motif,ciri_khusus,status,created_by,created_at,updated_at,santri!inner(id,kode,nama,kelas,kamar_id,status_pendataan),foto_pakaian(id,pakaian_id,mime_type,size_bytes,status_upload,sync_status,created_at)";
 
   const rows = await listAll<PakaianSearchRow>((from, to) =>
     db
@@ -317,7 +318,7 @@ async function handlePakaianSearch(request: Request, db: SupabaseClient) {
     if (kamarId && santriObj.kamar_id !== kamarId) continue;
 
     if (q) {
-      const haystacks = [row.warna, row.motif, row.ciri_khusus, santriObj.nama, santriObj.kode];
+      const haystacks = [row.warna, row.warna_ai, row.motif, row.ciri_khusus, santriObj.nama, santriObj.kode];
       const hits = haystacks.some((val) => typeof val === "string" && val.toLowerCase().includes(q));
       if (!hits) continue;
     }
