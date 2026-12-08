@@ -238,6 +238,11 @@ function App() {
         if (targetStudent) {
           setSelectedStudentId(targetStudent.id);
           setPage("santri");
+          // Dari QR dengan &foto=1 langsung buka form foto untuk santri ini.
+          // ponytail: hanya dibaca sekali per muat halaman; tidak menyimpan ke URL.
+          if (new URLSearchParams(window.location.search).get("foto") === "1") {
+            setQuickPhotoOpen(true);
+          }
         } else {
           setSelectedStudentId(null);
           setError(
