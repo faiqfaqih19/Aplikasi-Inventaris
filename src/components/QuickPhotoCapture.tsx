@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { compressPhotoToWebp, type CompressedPhoto } from "../lib/image";
+import { ClothingRules } from "./ClothingRules";
 
 export type QuickCaptureStudent = {
   id: string;
@@ -326,6 +327,7 @@ export function QuickPhotoCapture({
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="pt-4 space-y-4">
+          <ClothingRules />
           <fieldset disabled={saving} className="min-w-0 space-y-4">
           {error && (
             <div

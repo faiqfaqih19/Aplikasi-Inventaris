@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ClothingRules } from "./ClothingRules";
 import { QrCode } from "lucide-react";
 import { compressPhotoToWebp, formatBytes, type CompressedPhoto } from "../lib/image";
 import { VerificationPanel } from "./PhaseThreeViews";
@@ -658,6 +659,7 @@ export function StudentGallery({
             </div>
             <form onSubmit={handleSave}>
               <div className="modal-body">
+                {!editingItem && <ClothingRules />}
                 {error && <div className="alert error">{error}</div>}
                 <label>
                   Kategori pakaian

@@ -1652,7 +1652,7 @@ function App() {
       )}
       {quickPhotoOpen && (
         <div
-          className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-ink/50 p-3 pb-24 backdrop-blur-[2px] sm:items-center sm:p-6"
+          className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-ink/50 p-3 pb-24 backdrop-blur-[2px] sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label="Input foto pakaian"
