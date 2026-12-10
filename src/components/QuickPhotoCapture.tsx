@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   AlertCircle,
   Camera,
@@ -32,6 +32,7 @@ export type QuickCaptureCategory = {
   id: string;
   nama: string;
   aktif: boolean;
+  batas_jumlah?: number | null;
 };
 
 export type QuickPhotoCaptureProps = {
@@ -77,17 +78,19 @@ export function QuickPhotoCapture({
 
   const [roomFilter, setRoomFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [studentId, setStudentId] = useState(() => {
+  const [studentId, setStudentId] = useState<string | null>(() => {
     if (defaultStudentId && students.some((s) => s.id === defaultStudentId)) {
       return defaultStudentId;
     }
-    return "";
+    return null;
   });
+  const [showPhotoInput, setShowPhotoInput] = useState(false);
   const [kategoriId, setKategoriId] = useState("");
   const [warna, setWarna] = useState("");
   const [ciriKhusus, setCiriKhusus] = useState("");
   const [compressed, setCompressed] = useState<CompressedPhoto | null>(null);
   const [compressing, setCompressing] = useState(false);
+  const photoRequest = useRef(0);
   const [saving, setSaving] = useState(false);
   const [saveStep, setSaveStep] = useState("");
   const [error, setError] = useState("");
@@ -99,12 +102,14 @@ export function QuickPhotoCapture({
     categoryName: string;
   } | null>(null);
 
-  // Sinkronkan defaultStudentId bila berubah atau daftar santri baru dimuat
+  // Isi default saat data tiba, tanpa menimpa pilihan kosong yang disengaja.
   useEffect(() => {
-    if (!studentId && defaultStudentId && students.some((s) => s.id === defaultStudentId)) {
+    if (studentId === null && defaultStudentId && students.some((s) => s.id === defaultStudentId)) {
       setStudentId(defaultStudentId);
     }
   }, [defaultStudentId, students, studentId]);
+
+  useEffect(() => () => { photoRequest.current += 1; }, []);
 
   // Bersihkan object URL pratinjau saat berubah atau unmount
   useEffect(() => {
@@ -134,36 +139,47 @@ export function QuickPhotoCapture({
     [students, studentId],
   );
 
-  const clearPhoto = useCallback(() => {
-    setCompressed((prev) => {
-      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
-      return null;
-    });
-  }, []);
+  const clearPhoto = () => {
+    photoRequest.current += 1;
+    setCompressing(false);
+    setCompressed(null);
+  };
+
+  const handleStudentChange = (nextStudentId: string) => {
+    if (nextStudentId === studentId) return;
+    setStudentId(nextStudentId);
+    setShowPhotoInput(false);
+    setKategoriId("");
+    setWarna("");
+    setCiriKhusus("");
+    setError("");
+    clearPhoto();
+  };
 
   const handleSelectPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
 
+    const request = ++photoRequest.current;
     setError("");
     setCompressing(true);
     try {
       const result = await compressPhotoToWebp(file);
-      setCompressed((prev) => {
-        if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
-        return result;
-      });
+      if (photoRequest.current === request) setCompressed(result);
+      else URL.revokeObjectURL(result.previewUrl);
     } catch (e) {
-      clearPhoto();
+      if (photoRequest.current !== request) return;
+      setCompressed(null);
       setError(e instanceof Error ? e.message : "Foto gagal diproses.");
     } finally {
-      setCompressing(false);
+      if (photoRequest.current === request) setCompressing(false);
     }
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!showPhotoInput) return;
     setError("");
 
     if (!studentId || !selectedStudent) {
@@ -276,7 +292,7 @@ export function QuickPhotoCapture({
               Tambah Foto Pakaian
             </h2>
             <p className="text-xs text-[#718096] mt-0.5">
-              Pilih santri dan kategori, lalu ambil atau pilih foto.
+              Pilih santri, baca panduan, lalu ambil atau pilih foto pakaian.
             </p>
           </div>
         </div>
@@ -327,7 +343,6 @@ export function QuickPhotoCapture({
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="pt-4 space-y-4">
-          <ClothingRules />
           <fieldset disabled={saving} className="min-w-0 space-y-4">
           {error && (
             <div
@@ -397,8 +412,8 @@ export function QuickPhotoCapture({
               <select
                 required
                 aria-label="Pilih santri"
-                value={studentId}
-                onChange={(e) => setStudentId(e.target.value)}
+                value={studentId ?? ""}
+                onChange={(e) => handleStudentChange(e.target.value)}
                 className="w-full min-h-[44px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm font-medium text-[#2d3748]"
               >
                 <option value="">-- Pilih santri --</option>
@@ -418,6 +433,10 @@ export function QuickPhotoCapture({
             </div>
           </div>
 
+          {selectedStudent && !showPhotoInput && (
+            <ClothingRules key={selectedStudent.id} onContinue={() => setShowPhotoInput(true)} categories={categories} />
+          )}
+          {selectedStudent && showPhotoInput && <>
           {/* Langkah 2: Kategori Pakaian */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-[#718096] mb-1.5">
@@ -425,6 +444,7 @@ export function QuickPhotoCapture({
             </label>
             <select
               required
+              autoFocus
               aria-label="Kategori pakaian"
               value={kategoriId}
               onChange={(e) => setKategoriId(e.target.value)}
@@ -610,6 +630,7 @@ export function QuickPhotoCapture({
               )}
             </button>
           </div>
+          </>}
           </fieldset>
         </form>
       )}

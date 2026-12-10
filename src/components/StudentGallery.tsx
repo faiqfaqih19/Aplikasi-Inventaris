@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ClothingRules } from "./ClothingRules";
 import { QrCode } from "lucide-react";
 import { compressPhotoToWebp, formatBytes, type CompressedPhoto } from "../lib/image";
@@ -44,6 +44,7 @@ type CategorySummary = {
   id: string;
   nama: string;
   aktif: boolean;
+  batas_jumlah?: number | null;
 };
 
 const statusLabel: Record<string, string> = {
@@ -147,7 +148,7 @@ export function StudentGallery({
   const [filterCategory, setFilterCategory] = useState("");
   const [filterStatus, setFilterStatus] = useState<"aktif" | "diarsipkan" | "semua">("aktif");
 
-  const [modalOpen, setModalOpen] = useState(false);
+  const [modal, setModal] = useState<{ studentId: string; step: "rules" | "form" } | null>(null);
   const [editingItem, setEditingItem] = useState<ClothingItem | null>(null);
   const [kategoriId, setKategoriId] = useState("");
   const [warna, setWarna] = useState("");
@@ -157,6 +158,23 @@ export function StudentGallery({
   const [compressed, setCompressed] = useState<CompressedPhoto | null>(null);
   const [compressing, setCompressing] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const modalRef = useRef<HTMLElement>(null);
+  const categoryRef = useRef<HTMLSelectElement>(null);
+  const modalOpen = modal?.studentId === student.id;
+  const showRules = modalOpen && modal.step === "rules";
+
+  // Drop the previous session before rendering a different student's gallery.
+  if (modal && !modalOpen) {
+    setModal(null);
+    setCompressed(null);
+  }
+
+  useLayoutEffect(() => {
+    const dialog = modalRef.current;
+    if (!dialog) return;
+    dialog.scrollTop = 0;
+    (showRules ? dialog : categoryRef.current)?.focus({ preventScroll: true });
+  }, [modalOpen, showRules]);
 
   const activeCategories = useMemo(
     () => categories.filter((c) => c.aktif),
@@ -222,7 +240,13 @@ export function StudentGallery({
     setStatus("aktif");
     setCompressed(null);
     setError("");
-    setModalOpen(true);
+    setModal({ studentId: student.id, step: "rules" });
+  };
+
+  const continueCreate = () => {
+    setModal((current) => current?.studentId === student.id && current.step === "rules"
+      ? { studentId: student.id, step: "form" }
+      : current);
   };
 
   const openEdit = (item: ClothingItem) => {
@@ -234,13 +258,13 @@ export function StudentGallery({
     setStatus(item.status);
     setCompressed(null);
     setError("");
-    setModalOpen(true);
+    setModal({ studentId: student.id, step: "form" });
   };
 
   const closeModal = () => {
     if (compressed?.previewUrl) URL.revokeObjectURL(compressed.previewUrl);
     setCompressed(null);
-    setModalOpen(false);
+    setModal(null);
   };
 
   const onSelectPhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -637,6 +661,8 @@ export function StudentGallery({
           <section
             className="modal"
             role="dialog"
+            ref={modalRef}
+            tabIndex={-1}
             aria-modal="true"
             aria-label={editingItem ? "Ubah pakaian" : "Tambah pakaian"}
             onClick={(e) => e.stopPropagation()}
@@ -657,13 +683,13 @@ export function StudentGallery({
                 ×
               </button>
             </div>
-            <form onSubmit={handleSave}>
+            {showRules ? <ClothingRules onContinue={continueCreate} categories={categories} /> : <form onSubmit={handleSave}>
               <div className="modal-body">
-                {!editingItem && <ClothingRules />}
                 {error && <div className="alert error">{error}</div>}
                 <label>
                   Kategori pakaian
                   <select
+                    ref={categoryRef}
                     value={kategoriId}
                     onChange={(e) => setKategoriId(e.target.value)}
                     required
@@ -749,7 +775,7 @@ export function StudentGallery({
                   {saving ? "Menyimpan…" : "Simpan pakaian"}
                 </button>
               </div>
-            </form>
+            </form>}
           </section>
         </div>
       )}
