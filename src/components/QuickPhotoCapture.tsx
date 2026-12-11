@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { compressPhotoToWebp, type CompressedPhoto } from "../lib/image";
+import { StudentCodeScanner } from "./StudentCodeScanner";
 import { ClothingRules } from "./ClothingRules";
 
 export type QuickCaptureStudent = {
@@ -79,6 +80,10 @@ export function QuickPhotoCapture({
   const pickerId = useId();
   const studentLabel = (s: QuickCaptureStudent) => `${s.nama} (${s.kode})`;
   const [roomFilter, setRoomFilter] = useState("");
+  const [typedCode, setTypedCode] = useState("");
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanNotice, setScanNotice] = useState("");
+  const scanButton = useRef<HTMLButtonElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [studentId, setStudentId] = useState<string | null>(() => {
     if (defaultStudentId && students.some((s) => s.id === defaultStudentId)) {
@@ -146,6 +151,30 @@ export function QuickPhotoCapture({
     setCiriKhusus("");
     setError("");
     clearPhoto();
+  };
+
+  const matchCode = (text: string) => roomStudents.find(s => s.kode.toUpperCase() === text.trim().toUpperCase());
+  const closeScanner = () => {
+    setScanOpen(false);
+    requestAnimationFrame(() => scanButton.current?.focus());
+  };
+  const scanned = (raw: string) => {
+    const text = raw.trim();
+    let match = matchCode(text);
+    if (!match && text.length <= 2048) {
+      // Kartu identitas aplikasi memakai URL lokal ?santri=<id>. Jangan membuka URL hasil pindai.
+      try {
+        const url = new URL(text);
+        if (url.origin === window.location.origin && url.pathname === "/") {
+          match = roomStudents.find(s => s.id === url.searchParams.get("santri"));
+        }
+      } catch { /* Bukan URL kartu identitas. */ }
+    }
+    setSearchQuery("");
+    setTypedCode("");
+    handleStudentChange(match?.id ?? "");
+    setScanNotice(match ? "Kode terbaca. Periksa nama santri sebelum melanjutkan." : "Hasil pindai tidak cocok dengan santri pada filter ini. Periksa kamar atau ketik kode santri.");
+    closeScanner();
   };
 
   const handleSelectPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -273,6 +302,7 @@ export function QuickPhotoCapture({
       className="card border border-[#e2e8f0] bg-white text-[#2d3748] max-w-xl w-full mx-auto"
       aria-label="Input cepat pakaian dan foto santri"
     >
+      {scanOpen && <StudentCodeScanner onClose={closeScanner} onResult={scanned} />}
       {/* Header */}
       <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#e2e8f0]">
         <div className="flex items-center gap-3 min-w-0">
@@ -363,6 +393,8 @@ export function QuickPhotoCapture({
                 onChange={e => {
                   const room = e.target.value;
                   setRoomFilter(room);
+                  setTypedCode("");
+                  setScanNotice("");
                   setSearchQuery("");
                   if (room && selectedStudent?.kamar_id !== room) handleStudentChange("");
                 }}
@@ -370,6 +402,26 @@ export function QuickPhotoCapture({
                 <option value="">Semua kamar</option>
                 {rooms.map(room => <option key={room.id} value={room.id}>{room.nama} ({room.kode})</option>)}
               </select>
+            </div>
+            <div>
+              <label htmlFor={`${pickerId}-code`} className="block text-xs font-semibold mb-1">Kode santri</label>
+              <div className="flex gap-2">
+                <input id={`${pickerId}-code`} aria-label="Kode santri" aria-describedby={`${pickerId}-code-help`} autoComplete="off" autoCapitalize="characters"
+                  maxLength={80} placeholder="Ketik kode santri" value={selectedStudent?.kode ?? typedCode}
+                  onFocus={e => e.currentTarget.select()} onChange={e => {
+                    const text = e.target.value;
+                    const match = matchCode(text);
+                    setTypedCode(text);
+                    setScanNotice("");
+                    setSearchQuery("");
+                    handleStudentChange(match?.id ?? "");
+                  }} className="min-w-0 flex-1 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm" />
+                <button ref={scanButton} type="button" aria-label="Pindai kode santri" title="Pindai QR atau barcode santri"
+                  onClick={() => setScanOpen(true)} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-teal-700 text-white hover:bg-teal-800">
+                  <Camera aria-hidden="true" size={20} />
+                </button>
+              </div>
+              <p id={`${pickerId}-code-help`} role="status" className="mt-1 text-xs text-[#526173]">{scanNotice || (typedCode && !selectedStudent ? "Kode belum cocok. Periksa kode dan filter kamar." : "Ketik kode atau pindai kartu untuk mengisi nama otomatis.")}</p>
             </div>
             <div>
               <label htmlFor={`${pickerId}-student`} className="block text-xs font-semibold mb-1">Cari dan pilih santri <span aria-hidden="true" className="text-red-500">*</span></label>
@@ -381,6 +433,8 @@ export function QuickPhotoCapture({
                   onChange={e => {
                     const text = e.target.value;
                     const match = roomStudents.find(s => studentLabel(s) === text);
+                    setTypedCode("");
+                    setScanNotice("");
                     setSearchQuery(match ? "" : text);
                     handleStudentChange(match?.id ?? "");
                   }}

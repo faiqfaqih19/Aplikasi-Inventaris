@@ -12,8 +12,8 @@ import { createServer } from 'vite';
 
 const fixture = {
   students: [
-    { id: 'test', kode: '123', nama: 'Santri Uji', kelas: '7', kamar_id: 'room' },
-    { id: 'other', kode: '456', nama: 'Santri Kedua', kelas: '7', kamar_id: 'room' },
+    { id: 'test', kode: 'AB123', nama: 'Santri Uji', kelas: '7', kamar_id: 'room' },
+    { id: 'other', kode: 'CD456', nama: 'Santri Kedua', kelas: '7', kamar_id: 'room' },
     { id: 'outside', kode: '789', nama: 'Uji Seberang', kelas: '7', kamar_id: 'outside-room' },
   ],
   rooms: [
@@ -37,15 +37,19 @@ test('input foto merender pemilih santri dan bagian pertama panduan sejak awal',
         ...fixture, defaultStudentId, onClose() {}, onSaved() {},
       }));
       assert.match(html, /aria-label="Tutup form input cepat"/);
-      assert.match(html, /<select\b[^>]*aria-label="Filter kamar santri"[^>]*>[\s\S]*?<input\b(?=[^>]*aria-label="Pilih santri")(?=[^>]*\slist="[^"]+")[^>]*>/,
-        'Filter kamar harus mendahului input dengan datalist santri');
+      assert.match(html, /<select\b[^>]*aria-label="Filter kamar santri"[^>]*>[\s\S]*?<input\b[^>]*aria-label="Kode santri"[^>]*>[\s\S]*?<input\b(?=[^>]*aria-label="Pilih santri")(?=[^>]*\slist="[^"]+")[^>]*>/,
+        'Urutan identitas harus kamar, kode, lalu nama dengan datalist');
+      assert.match(html, /<button\b[^>]*aria-label="Pindai kode santri"[^>]*>/);
       assert.ok(html.includes('Bagian 1 dari 3'), 'Panduan bagian 1 tampil sejak awal');
       assert.doesNotMatch(html, /aria-label="Kategori pakaian"|type="file"|Simpan Foto|Lanjut ke input pakaian/, 'input tertutup sebelum panduan selesai');
       const next = html.match(/<button\b[^>]*>Selanjutnya<\/button>/)?.[0];
       assert.ok(next, 'Tombol Selanjutnya tampil sejak awal');
       assert.equal(/\sdisabled(?:[=>\s])/.test(next), !defaultStudentId, 'Selanjutnya hanya aktif setelah santri dipilih');
       const student = html.match(/<input\b[^>]*aria-label="Pilih santri"[^>]*>/)?.[0];
-      assert.ok(student?.includes(`value="${defaultStudentId ? 'Santri Uji (123)' : ''}"`));
+      const code = html.match(/<input\b[^>]*aria-label="Kode santri"[^>]*>/)?.[0];
+      const { nama, kode } = fixture.students[0];
+      assert.ok(student?.includes(`value="${defaultStudentId ? `${nama} (${kode})` : ''}"`));
+      assert.ok(code?.includes(`value="${defaultStudentId ? kode : ''}"`));
     }
   } finally {
     await vite.close();
@@ -55,7 +59,7 @@ test('input foto merender pemilih santri dan bagian pertama panduan sejak awal',
 const chrome = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find((path) => path && existsSync(path));
 
-test('Chrome: panduan tiga bagian, Foto Lagi, pergantian santri tanpa draft, dan panduan galeri', {
+test('Chrome: identitas kamar/kode/nama, panduan tiga bagian, Foto Lagi, draft, dan panduan galeri', {
   skip: !chrome && 'Chrome tidak ditemukan; atur CHROME_PATH', timeout: 25_000,
 }, async () => {
   const temp = await mkdtemp(join(tmpdir(), 'quick-photo-'));
@@ -137,6 +141,7 @@ async function browserFlow(fixture) {
   };
   const student = () => find('[aria-label="Pilih santri"]');
   const room = () => find('[aria-label="Filter kamar santri"]');
+  const code = () => find('[aria-label="Kode santri"]');
   const label = (id) => {
     const { nama, kode } = fixture.students.find(s => s.id === id);
     return `${nama} (${kode})`;
@@ -163,7 +168,7 @@ async function browserFlow(fixture) {
   const finish = () => button('Lanjut ke input pakaian');
   const gallery = () => find('input[type="file"]:not([capture])');
   const preview = () => find('img[alt="Pratinjau foto pakaian"]');
-  const color = () => find('input[maxlength="80"]');
+  const color = () => find('input[maxlength="80"]:not([aria-label="Kode santri"])');
   const details = () => find('input[maxlength="240"]');
   const limits = () => [...rules().querySelectorAll('summary')].find(el => el.textContent === 'Lihat batas per kategori');
   const steps = [
@@ -193,7 +198,8 @@ async function browserFlow(fixture) {
       `Bagian ${step} harus berisi ${points.length} poin bernomor`);
     points.forEach((text, index) => check(items[index].textContent.includes(text),
       `Isi bagian ${step} poin ${index + 1} harus memuat ${text}`));
-    check(Boolean(student()?.getClientRects().length) === (step === 1), `Pemilih santri hanya tampil di bagian 1`);
+    check([room(), code(), student()].every(el => Boolean(el?.getClientRects().length) === (step === 1)),
+      'Kotak identitas hanya tampil di bagian 1');
     check(Boolean(next()) === (step < 3) && Boolean(finish()) === (step === 3), `Tombol maju salah di bagian ${step}`);
     check(Boolean(back()) === (step > 1), `Tombol Kembali salah di bagian ${step}`);
     check(Boolean(limits()) === (step === 3), `Batas kategori hanya tampil di bagian 3`);
@@ -218,12 +224,15 @@ async function browserFlow(fixture) {
     },
   })));
 
-  check(room()?.matches('select') && room().getClientRects().length && student()?.matches('input[list]') &&
-    student().list?.matches('datalist') && (room().compareDocumentPosition(student()) & Node.DOCUMENT_POSITION_FOLLOWING),
-    'Filter kamar terlihat sebelum satu input santri dengan datalist');
   const controls = [...document.querySelectorAll('select, input')];
-  check(controls.length === 2 && controls[0] === room() && controls[1] === student(), 'Tidak boleh ada select santri atau input pencarian terpisah');
-  check(student().value === '', 'Pemilih santri harus tampil tanpa pilihan saat Foto dibuka dari Home');
+  const identity = [room(), code(), student()];
+  check(controls.length === identity.length && identity.every((el, i) => el === controls[i] && el.getClientRects().length),
+    'Hanya tiga kotak identitas yang harus terlihat, berurutan: kamar, kode, nama');
+  check(room().matches('select') && code().matches('input:not([list])') && code().type === 'text' && student().list?.matches('datalist'),
+    'Identitas harus memakai select kamar, input teks kode, dan input nama dengan datalist');
+  const scan = find('button[aria-label="Pindai kode santri"]');
+  check(scan?.getClientRects().length && !scan.disabled, 'Tombol pindai kode harus terlihat dan aktif');
+  check(!student().value && !code().value, 'Nama dan kode harus kosong saat Foto dibuka dari Home');
   assertStep(1);
   check(next().matches(':disabled'), 'Selanjutnya harus nonaktif sebelum santri dipilih');
   assertOptions(['test', 'other', 'outside']);
@@ -243,6 +252,7 @@ async function browserFlow(fixture) {
   click(next());
   assertStep(1);
   chooseStudent('other');
+  check(code().value === fixture.students[1].kode, 'Memilih nama harus mengisi kode resmi santri');
   check(next().matches(':enabled'), 'Selanjutnya harus aktif setelah santri dipilih');
   set(student(), 'Kedu');
   assertOptions(['other']);
@@ -264,7 +274,9 @@ async function browserFlow(fixture) {
   click(back());
   assertStep(1);
   check(student()?.value === label('other') && student().matches(':enabled'), 'Kembali ke bagian 1 harus memungkinkan ganti santri');
-  chooseStudent('test');
+  set(code(), fixture.students[0].kode.toLowerCase());
+  check(student().value === label('test') && next().matches(':enabled'),
+    'Kode persis dengan huruf kecil harus memilih santri dalam kamar dan mengaktifkan Selanjutnya');
   completeGuide();
   check(!category().value, 'Lanjut harus membuka input tanpa memilih kategori');
   check(document.activeElement === category(), 'Lanjut harus memindahkan fokus ke kategori');
@@ -331,6 +343,27 @@ async function browserFlow(fixture) {
   completeGuide();
   check(!category().value && !color().value && !details().value && !preview(), 'Draft kamar lama tidak boleh ikut ke kamar baru');
   check(calls.length === 3, 'Pindah kamar tidak boleh menyimpan');
+
+  for (const [invalidCode, reason] of [
+    ['ZZ999', 'tidak dikenal'],
+    [fixture.students[0].kode, 'dari kamar lain'],
+    [fixture.students[2].kode.slice(0, -1), 'parsial'],
+  ]) {
+    set(category(), 'skirt');
+    set(color(), 'Hijau');
+    set(details(), 'Draft sebelum kode salah');
+    selectPhoto();
+    await waitFor(preview, 'Pratinjau sebelum mengedit kode belum muncul');
+    set(code(), invalidCode);
+    assertStep(1);
+    check(!student().value && next().matches(':disabled') && !preview(),
+      `Kode ${reason} harus menghapus nama dan foto lama serta menonaktifkan Selanjutnya`);
+    set(code(), fixture.students[2].kode);
+    check(student().value === label('outside') && next().matches(':enabled'), 'Kode valid harus memulihkan pilihan santri');
+    completeGuide();
+    check(!category().value && !color().value && !details().value && !preview(), `Draft tidak boleh kembali setelah kode ${reason}`);
+  }
+  check(calls.length === 3, 'Mengedit kode tidak boleh menyimpan');
   set(room(), 'room');
   chooseStudent('other');
   assertStep(1);
@@ -345,7 +378,7 @@ async function browserFlow(fixture) {
   check(next().matches(':enabled'), 'Santri QR yang terpilih harus bisa melanjutkan');
   set(student(), '');
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-  check(student().value === '', 'Pilihan yang dikosongkan tidak boleh kembali ke santri QR');
+  check(!student().value && !code().value, 'Pilihan yang dikosongkan tidak boleh mengembalikan nama atau kode santri QR');
   assertStep(1);
   check(next().matches(':disabled'), 'Selanjutnya harus nonaktif setelah pilihan santri dikosongkan');
 
