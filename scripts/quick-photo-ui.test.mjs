@@ -16,10 +16,15 @@ const fixture = {
     { id: 'other', kode: '456', nama: 'Santri Kedua', kelas: '7', kamar_id: 'room' },
   ],
   rooms: [{ id: 'room', kode: 'R1', nama: 'Kamar Uji' }],
-  categories: [{ id: 'shirt', nama: 'Kemeja', aktif: true, batas_jumlah: 9 }],
+  categories: [
+    { id: 'shirt', nama: 'Kemeja', aktif: true, batas_jumlah: 9 },
+    { id: 'skirt', nama: 'Rok', aktif: true, batas_jumlah: 4 },
+    { id: 'socks', nama: 'Kaos Kaki', aktif: true, batas_jumlah: null },
+    { id: 'inactive', nama: 'Kategori Nonaktif', aktif: false, batas_jumlah: 2 },
+  ],
 };
 
-test('input foto mulai dari pemilihan santri, atau panduan jika dibuka lewat QR', async () => {
+test('input foto merender pemilih santri dan bagian pertama panduan sejak awal', async () => {
   const vite = await createServer({ configFile: false, server: { middlewareMode: true, ws: false }, appType: 'custom' });
   try {
     const { QuickPhotoCapture } = await vite.ssrLoadModule('/src/components/QuickPhotoCapture.tsx');
@@ -29,14 +34,12 @@ test('input foto mulai dari pemilihan santri, atau panduan jika dibuka lewat QR'
       }));
       assert.match(html, /aria-label="Tutup form input cepat"/);
       assert.match(html, /aria-label="Pilih santri"/);
-      assert.doesNotMatch(html, /aria-label="Kategori pakaian"|type="file"|Simpan Foto/, 'input tertutup sebelum Lanjut');
-      if (defaultStudentId) {
-        assert.match(html, /<option value="test" selected="">Santri Uji/);
-        assert.match(html, /Lanjut ke input pakaian/);
-        assert.match(html, /Kemeja[^<]*[\s\S]{0,100}9/);
-      } else {
-        assert.doesNotMatch(html, /Lanjut ke input pakaian/);
-      }
+      assert.ok(html.includes('Bagian 1 dari 3'), 'Panduan bagian 1 tampil sejak awal');
+      assert.doesNotMatch(html, /aria-label="Kategori pakaian"|type="file"|Simpan Foto|Lanjut ke input pakaian/, 'input tertutup sebelum panduan selesai');
+      const next = html.match(/<button\b[^>]*>Selanjutnya<\/button>/)?.[0];
+      assert.ok(next, 'Tombol Selanjutnya tampil sejak awal');
+      assert.equal(/\sdisabled(?:[=>\s])/.test(next), !defaultStudentId, 'Selanjutnya hanya aktif setelah santri dipilih');
+      if (defaultStudentId) assert.match(html, /<option value="test" selected="">Santri Uji/);
     }
   } finally {
     await vite.close();
@@ -46,7 +49,7 @@ test('input foto mulai dari pemilihan santri, atau panduan jika dibuka lewat QR'
 const chrome = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find((path) => path && existsSync(path));
 
-test('browser: foto lagi melewati panduan, pergantian A–B–A mengulangnya tanpa draft', {
+test('Chrome: panduan tiga bagian, Foto Lagi, pergantian santri tanpa draft, dan panduan galeri', {
   skip: !chrome && 'Chrome tidak ditemukan; atur CHROME_PATH', timeout: 25_000,
 }, async () => {
   const temp = await mkdtemp(join(tmpdir(), 'quick-photo-'));
@@ -66,6 +69,7 @@ test('browser: foto lagi melewati panduan, pergantian A–B–A mengulangnya tan
           import { flushSync } from 'react-dom';
           import { createRoot } from 'react-dom/client';
           import { QuickPhotoCapture } from '/src/components/QuickPhotoCapture.tsx';
+          import { StudentGallery } from '/src/components/StudentGallery.tsx';
           (${browserFlow})(${JSON.stringify(fixture)}).then(
             () => fetch('/__quick_result', { method: 'POST', body: '' }),
             error => fetch('/__quick_result', { method: 'POST', body: error.stack || String(error) }),
@@ -127,11 +131,57 @@ async function browserFlow(fixture) {
   };
   const student = () => find('[aria-label="Pilih santri"]');
   const category = () => find('[aria-label="Kategori pakaian"]');
-  const guide = () => button('Lanjut ke input pakaian');
+  const rules = () => [...document.querySelectorAll('h2')]
+    .find(el => el.textContent.trim() === 'Panduan sebelum pendataan')?.closest('section');
+  const next = () => button('Selanjutnya');
+  const back = () => button('Kembali');
+  const finish = () => button('Lanjut ke input pakaian');
   const gallery = () => find('input[type="file"]:not([capture])');
   const preview = () => find('img[alt="Pratinjau foto pakaian"]');
   const color = () => find('input[maxlength="80"]');
   const details = () => find('input[maxlength="240"]');
+  const limits = () => [...rules().querySelectorAll('summary')].find(el => el.textContent === 'Lihat batas per kategori');
+  const steps = [
+    ['Ketentuan Pakaian Santri', [
+      'Menutup aurat', 'tembus pandang', 'lekuk tubuh', 'bergambar yang kurang sopan',
+      'digunakan oleh laki-laki', 'jersey/kaos', 'menyerupai pakaian wanita kafir',
+      'memamerkannya', 'menutup siku', 'menutup betis', 'bros atau pin',
+    ]],
+    ['Ketentuan Barang Berharga', [
+      'barang-barang berharga/mewah', 'barang yang sederhana', 'anting-anting', 'buku novel',
+    ]],
+    ['Ketentuan Pakaian Santri (Lanjutan)', [
+      'sopan di dalam kamar', 'sambil berjalan', 'celana panjang', 'jumlah yang ditentukan',
+      'meminjam pakaian teman', 'parfum', "produk 'men'", 'pembalut sekali pakai',
+      'potongan rambut laki-laki', 'menyemir rambut',
+    ]],
+  ];
+  const assertStep = (step) => {
+    const [title, points] = steps[step - 1];
+    const guide = rules();
+    const headings = [...(guide?.querySelectorAll('h3') ?? [])];
+    check(headings.length === 1 && headings[0].textContent === title, `Hanya judul bagian ${step} yang harus tampil: ${title}`);
+    check(guide.textContent.includes(`Bagian ${step} dari 3`), `Penanda bagian ${step} salah`);
+    const lists = guide.querySelectorAll('ol');
+    const items = [...(lists[0]?.querySelectorAll(':scope > li') ?? [])];
+    check(lists.length === 1 && items.length === points.length && getComputedStyle(items[0]).listStyleType === 'decimal',
+      `Bagian ${step} harus berisi ${points.length} poin bernomor`);
+    points.forEach((text, index) => check(items[index].textContent.includes(text),
+      `Isi bagian ${step} poin ${index + 1} harus memuat ${text}`));
+    check(Boolean(student()?.getClientRects().length) === (step === 1), `Pemilih santri hanya tampil di bagian 1`);
+    check(Boolean(next()) === (step < 3) && Boolean(finish()) === (step === 3), `Tombol maju salah di bagian ${step}`);
+    check(Boolean(back()) === (step > 1), `Tombol Kembali salah di bagian ${step}`);
+    check(Boolean(limits()) === (step === 3), `Batas kategori hanya tampil di bagian 3`);
+    check(!category() && !find('input[type="file"], button[type="submit"]') && !color() && !details() && !button('Simpan Foto'),
+      `Kontrol input pakaian tidak boleh tampil di bagian ${step}`);
+  };
+  const completeGuide = () => {
+    for (const step of [1, 2, 3]) {
+      assertStep(step);
+      click(step < 3 ? next() : finish());
+    }
+    check(!rules() && category() && gallery(), 'Panduan selesai harus membuka formulir foto');
+  };
   const calls = [];
   let closed = false;
   const root = createRoot(find('#root'));
@@ -143,12 +193,32 @@ async function browserFlow(fixture) {
     },
   })));
 
-  check(!guide() && !category(), 'Sebelum memilih santri, hanya pemilih yang tampil');
-  const assertGuide = () => check(guide() && !category() && !gallery(), 'Panduan harus tampil sebelum input');
+  check(student()?.value === '', 'Pemilih santri harus tampil tanpa pilihan saat Foto dibuka dari Home');
+  assertStep(1);
+  check(next().matches(':disabled'), 'Selanjutnya harus nonaktif sebelum santri dipilih');
+  click(next());
+  assertStep(1);
+  set(student(), 'other');
+  check(next().matches(':enabled'), 'Selanjutnya harus aktif setelah santri dipilih');
+  click(next());
+  assertStep(2);
+  click(next());
+  assertStep(3);
+  const summary = limits();
+  click(summary);
+  check(summary.parentElement.open, 'Rincian batas kategori harus bisa dibuka');
+  const shownLimits = [...summary.parentElement.querySelectorAll('dt')]
+    .map(el => [el.textContent, el.nextElementSibling?.textContent]);
+  check(JSON.stringify(shownLimits) === JSON.stringify([['Kemeja', '9'], ['Rok', '4'], ['Kaos Kaki', 'Tanpa batas']]),
+    `Batas kategori aktif salah: ${JSON.stringify(shownLimits)}`);
+  click(back());
+  assertStep(2);
+  click(back());
+  assertStep(1);
+  check(student()?.value === 'other' && student().matches(':enabled'), 'Kembali ke bagian 1 harus memungkinkan ganti santri');
   set(student(), 'test');
-  assertGuide();
-  click(guide());
-  check(!guide() && !category().value && gallery(), 'Lanjut harus membuka input tanpa memilih kategori');
+  completeGuide();
+  check(!category().value, 'Lanjut harus membuka input tanpa memilih kategori');
   check(document.activeElement === category(), 'Lanjut harus memindahkan fokus ke kategori');
   const camera = find('input[capture="environment"]');
   const optional = [...document.querySelectorAll('summary')].find(el => el.textContent === 'Detail tambahan (opsional)');
@@ -170,7 +240,8 @@ async function browserFlow(fixture) {
   await waitFor(() => button('Foto Lagi (Santri Sama)'), 'Penyimpanan mock gagal');
   check(calls.length === 3 && calls[0][1].santri_id === 'test', 'Simpan hanya mencatat pakaian dan unggahan foto untuk santri terpilih');
   click(button('Foto Lagi (Santri Sama)'));
-  check(!guide() && gallery() && student().value === 'test' && !preview(), 'Foto lagi harus langsung membuka input untuk santri yang sama');
+  check(!rules() && !next() && !finish() && category() && gallery() && student().value === 'test' && !preview(),
+    'Foto lagi harus langsung membuka input untuk santri yang sama');
 
   set(category(), 'shirt');
   set(color(), 'Biru');
@@ -178,8 +249,7 @@ async function browserFlow(fixture) {
   selectPhoto();
   await waitFor(preview, 'Pratinjau draft belum muncul');
   set(student(), 'other');
-  assertGuide();
-  click(guide());
+  completeGuide();
   check(!category().value && !color().value && !details().value && !preview(), 'Draft A ikut terbawa ke santri B');
   // Tahan dekode foto B hingga pilihan kembali ke A.
   const decode = window.createImageBitmap;
@@ -188,8 +258,7 @@ async function browserFlow(fixture) {
   window.createImageBitmap = async (...args) => { await blocked; return decode(...args); };
   selectPhoto();
   set(student(), 'test');
-  assertGuide();
-  click(guide());
+  completeGuide();
   check(!gallery().disabled, 'Kompresi foto B tidak boleh memblokir input santri A');
   const revokeUrl = URL.revokeObjectURL;
   let discarded = false;
@@ -198,8 +267,10 @@ async function browserFlow(fixture) {
   await waitFor(() => discarded, 'Hasil kompresi foto B tidak dibuang');
   check(!preview(), 'Kompresi yang terlambat tidak boleh memasang foto B pada santri A');
   check(calls.length === 3, 'Lanjut atau ganti santri tidak boleh menyimpan');
+  URL.revokeObjectURL = revokeUrl;
+  window.createImageBitmap = decode;
   set(student(), 'other');
-  assertGuide();
+  assertStep(1);
   click(find('[aria-label="Tutup form input cepat"]'));
   check(closed, 'Tombol tutup harus berfungsi pada panduan');
 
@@ -207,10 +278,33 @@ async function browserFlow(fixture) {
     ...fixture, key: 'qr', defaultStudentId: 'test', onClose() {}, onSaved() {},
   })));
   check(student().value === 'test', 'Santri QR harus terpilih');
-  assertGuide();
+  assertStep(1);
+  check(next().matches(':enabled'), 'Santri QR yang terpilih harus bisa melanjutkan');
   set(student(), '');
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-  check(student().value === '' && !guide() && !category(), 'Pilihan yang dikosongkan tidak boleh kembali ke santri QR');
+  check(student().value === '', 'Pilihan yang dikosongkan tidak boleh kembali ke santri QR');
+  assertStep(1);
+  check(next().matches(':disabled'), 'Selanjutnya harus nonaktif setelah pilihan santri dikosongkan');
+
+  flushSync(() => root.render(createElement(StudentGallery, {
+    student: { ...fixture.students[0], status_pendataan: 'belum' }, roomName: fixture.rooms[0].nama,
+    categories: fixture.categories, canRecord: true, canVerify: false, token: 'fixture',
+    api: async () => [], onBack() {}, onStudentUpdated() {}, onQuickPhoto() {},
+  })));
+  click(button('＋ Tambah pakaian'));
+  const dialog = find('[role="dialog"][aria-label="Tambah pakaian"]');
+  check(dialog && rules(), 'Tambah pakaian di galeri harus membuka panduan manual');
+  const manualTitles = [...rules().querySelectorAll('h3')].map(el => el.textContent);
+  check(manualTitles.join('|') === steps.slice(0, 2).map(([title]) => title).join('|') &&
+    rules().textContent.includes('Bagian 1 dari 2') && rules().textContent.includes('Bagian 2 dari 2'),
+    'Kedua bagian panduan manual harus tampil bersamaan');
+  check([...rules().querySelectorAll('ol')].map(el => el.children.length).join(',') === '11,11,4' &&
+    getComputedStyle(rules().querySelector('ol ol > li')).listStyleType === 'lower-alpha' && limits(),
+    'Daftar bertingkat dan batas kategori galeri harus tetap tampil');
+  check(!next() && !back() && !dialog.querySelector('form'), 'Panduan manual harus membuka input langsung hanya lewat Lanjut');
+  click(finish());
+  check(!rules() && dialog.querySelector('form select')?.value === 'shirt' && dialog.querySelector('input[type="file"]'),
+    'Lanjut di galeri harus membuka formulir manual');
 }
 
 test('gallery offers a one-tap photo entry that passes the open santri', async () => {

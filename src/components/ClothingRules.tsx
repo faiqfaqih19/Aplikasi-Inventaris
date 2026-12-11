@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
+import { BookOpen } from "lucide-react";
 import "./ClothingRules.css";
 
 const ketentuanBusana = [
@@ -38,9 +39,38 @@ type Props = {
   categories?: ReadonlyArray<{ nama: string; aktif?: boolean; batas_jumlah?: number | null }>;
 };
 
-export function ClothingRules({ onContinue, categories = [] }: Props) {
+export function ClothingRules({ onContinue, categories = [], paged = false, canAdvance = true }: Props & { paged?: boolean; canAdvance?: boolean }) {
+  const [step, setStep] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
   const limits = categories.filter(c => c.aktif !== false && c.batas_jumlah !== undefined);
+  const remainingRules = ketentuanPakaian.map((text, index) => <li key={text}>{text}
+            {index === 3 && limits.length > 0 && <details><summary>Lihat batas per kategori</summary>
+              <dl>{limits.map(c => <div key={c.nama}><dt>{c.nama}</dt><dd>{c.batas_jumlah ?? "Tanpa batas"}</dd></div>)}</dl>
+            </details>}
+          </li>);
+  if (paged) {
+    const title = ["Ketentuan Pakaian Santri", "Ketentuan Barang Berharga", "Ketentuan Pakaian Santri (Lanjutan)"][step];
+    function navigate(next: number) {
+      setStep(next);
+      requestAnimationFrame(() => {
+        heading.current?.focus({ preventScroll: true });
+        heading.current?.scrollIntoView({ block: "start" });
+      });
+    }
+    return <section data-guide-step={step + 1} className="clothing-rules clothing-rules--paged" lang="id" aria-labelledby={id}>
+      <div className="rules-banner"><BookOpen aria-hidden="true" size={20} /><small>Panduan pendataan</small>
+        <h2>Panduan sebelum pendataan</h2><p>Baca poin 1–{[11, 4, 10][step]} sebelum melanjutkan.</p>
+      </div>
+      <header key={step}><small>Bagian {step + 1} dari 3</small><h3 ref={heading} tabIndex={-1} id={id}>{title}</h3></header>
+      {step === 0 && <p>Setiap santri harus berpakaian sopan dan sesuai dengan syariat Islam dengan ketentuan sebagai berikut :</p>}
+      <ol>{step === 2 ? remainingRules : (step === 0 ? ketentuanBusana : ketentuanBarang).map(text => <li key={text}>{text}</li>)}</ol>
+      <div className="rules-navigation">
+        {step > 0 && <button className="button secondary" type="button" onClick={() => navigate(step - 1)}>Kembali</button>}
+        <button className="button primary" type="button" disabled={!canAdvance} onClick={() => step < 2 ? navigate(step + 1) : onContinue()}>{step < 2 ? "Selanjutnya" : "Lanjut ke input pakaian"}</button>
+      </div>
+    </section>;
+  }
   return (
     <section className="clothing-rules" lang="id" aria-labelledby={id}>
       <p className="clothing-rules__label">Panduan pendataan</p>
@@ -52,11 +82,7 @@ export function ClothingRules({ onContinue, categories = [] }: Props) {
           <li>Setiap santri harus berpakaian sopan dan sesuai dengan syariat Islam dengan ketentuan sebagai berikut :
             <ol type="a">{ketentuanBusana.map(text => <li key={text}>{text}</li>)}</ol>
           </li>
-          {ketentuanPakaian.map((text, index) => <li key={text}>{text}
-            {index === 3 && limits.length > 0 && <details><summary>Lihat batas per kategori</summary>
-              <dl>{limits.map(c => <div key={c.nama}><dt>{c.nama}</dt><dd>{c.batas_jumlah ?? "Tanpa batas"}</dd></div>)}</dl>
-            </details>}
-          </li>)}
+          {remainingRules}
         </ol>
       </section>
       <section>

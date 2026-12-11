@@ -355,7 +355,7 @@ export function QuickPhotoCapture({
           )}
 
           {/* Langkah 1: Filter kamar + Cari + Pilih Santri */}
-          <div className="space-y-2.5 rounded-xl bg-[#f8f9fa] border border-[#e2e8f0] p-3.5">
+          <div className="student-picker space-y-2.5 rounded-xl bg-[#f8f9fa] border border-[#e2e8f0] p-3.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-[#718096]">
                 1. Identitas Santri
@@ -433,8 +433,8 @@ export function QuickPhotoCapture({
             </div>
           </div>
 
-          {selectedStudent && !showPhotoInput && (
-            <ClothingRules key={selectedStudent.id} onContinue={() => setShowPhotoInput(true)} categories={categories} />
+          {!showPhotoInput && (
+            <ClothingRules paged canAdvance={Boolean(selectedStudent)} key={studentId ?? ""} onContinue={() => setShowPhotoInput(true)} categories={categories} />
           )}
           {selectedStudent && showPhotoInput && <>
           {/* Langkah 2: Kategori Pakaian */}
