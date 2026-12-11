@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   AlertCircle,
   Camera,
@@ -76,6 +76,8 @@ export function QuickPhotoCapture({
     [roomMap],
   );
 
+  const pickerId = useId();
+  const studentLabel = (s: QuickCaptureStudent) => `${s.nama} (${s.kode})`;
   const [roomFilter, setRoomFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [studentId, setStudentId] = useState<string | null>(() => {
@@ -120,19 +122,9 @@ export function QuickPhotoCapture({
     };
   }, [compressed]);
 
-  const filteredStudents = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return students.filter((s) => {
-      if (roomFilter && s.kamar_id !== roomFilter) return false;
-      if (!q) return true;
-      const roomName = getRoomName(s.kamar_id).toLowerCase();
-      return (
-        s.nama.toLowerCase().includes(q) ||
-        s.kode.toLowerCase().includes(q) ||
-        roomName.includes(q)
-      );
-    });
-  }, [students, roomFilter, searchQuery, getRoomName]);
+  const roomStudents = useMemo(() => students.filter(s => !roomFilter || s.kamar_id === roomFilter), [students, roomFilter]);
+  const query = searchQuery.trim().toLowerCase();
+  const filteredStudents = roomStudents.filter(s => !query || s.nama.toLowerCase().includes(query) || s.kode.toLowerCase().includes(query));
 
   const selectedStudent = useMemo(
     () => students.find((s) => s.id === studentId) || null,
@@ -365,71 +357,39 @@ export function QuickPhotoCapture({
               </span>
             </div>
 
-            <div className="space-y-2">
-              <div>
-                <label className="block text-xs font-semibold text-[#2d3748] mb-1">
-                  Cari Cepat Santri
-                </label>
-                <div className="relative">
-                  <Search
-                    size={15}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a0aec0] pointer-events-none"
-                  />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    aria-label="Cari nama atau kode santri"
-                    placeholder="Nama atau kode santri…"
-                    className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white pl-9 pr-3 py-2 text-sm text-[#2d3748] placeholder:text-[#a0aec0]"
-                  />
-                </div>
-              </div>
-            </div>
-
-              <details>
-                <summary className="cursor-pointer py-1 text-xs font-semibold">Filter kamar</summary>
-                <select
-                  aria-label="Filter kamar santri"
-                  value={roomFilter}
-                  onChange={(e) => setRoomFilter(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm text-[#2d3748]"
-                >
-                  <option value="">Semua kamar</option>
-                  {rooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      {room.nama} ({room.kode})
-                    </option>
-                  ))}
-                </select>
-              </details>
-
-
             <div>
-              <label className="block text-xs font-semibold text-[#2d3748] mb-1">
-                Pilih Santri <span className="text-red-500">*</span>
-              </label>
-              <select
-                required
-                aria-label="Pilih santri"
-                value={studentId ?? ""}
-                onChange={(e) => handleStudentChange(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm font-medium text-[#2d3748]"
-              >
-                <option value="">-- Pilih santri --</option>
-                {selectedStudent &&
-                  !filteredStudents.some((s) => s.id === selectedStudent.id) && (
-                    <option value={selectedStudent.id}>
-                      {selectedStudent.nama} ({selectedStudent.kode}) ·{" "}
-                      {getRoomName(selectedStudent.kamar_id)}
-                    </option>
-                  )}
-                {filteredStudents.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nama} ({s.kode}) · {getRoomName(s.kamar_id)}
-                  </option>
-                ))}
+              <label htmlFor={`${pickerId}-room`} className="block text-xs font-semibold mb-1">Filter kamar</label>
+              <select id={`${pickerId}-room`} aria-label="Filter kamar santri" value={roomFilter}
+                onChange={e => {
+                  const room = e.target.value;
+                  setRoomFilter(room);
+                  setSearchQuery("");
+                  if (room && selectedStudent?.kamar_id !== room) handleStudentChange("");
+                }}
+                className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm">
+                <option value="">Semua kamar</option>
+                {rooms.map(room => <option key={room.id} value={room.id}>{room.nama} ({room.kode})</option>)}
               </select>
+            </div>
+            <div>
+              <label htmlFor={`${pickerId}-student`} className="block text-xs font-semibold mb-1">Cari dan pilih santri <span aria-hidden="true" className="text-red-500">*</span></label>
+              <div className="relative">
+                <Search aria-hidden="true" size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#718096] pointer-events-none" />
+                <input id={`${pickerId}-student`} list={`${pickerId}-options`} aria-label="Pilih santri" required autoComplete="off"
+                  placeholder="Nama atau kode santri…" value={selectedStudent ? studentLabel(selectedStudent) : searchQuery}
+                  onFocus={e => { if (selectedStudent) e.currentTarget.select(); }}
+                  onChange={e => {
+                    const text = e.target.value;
+                    const match = roomStudents.find(s => studentLabel(s) === text);
+                    setSearchQuery(match ? "" : text);
+                    handleStudentChange(match?.id ?? "");
+                  }}
+                  className="w-full min-h-[44px] rounded-xl border border-[#e2e8f0] bg-white pl-9 pr-3 py-2 text-sm" />
+                <datalist id={`${pickerId}-options`}>
+                  {filteredStudents.map(s => <option key={s.id} value={studentLabel(s)} label={`${s.kode} · ${getRoomName(s.kamar_id)}`} />)}
+                </datalist>
+              </div>
+              {!selectedStudent && <p role="status" className="mt-1 text-xs text-[#526173]">{filteredStudents.length ? "Pilih santri dari saran yang muncul." : "Tidak ada santri yang cocok. Ubah pencarian atau filter kamar."}</p>}
             </div>
           </div>
 

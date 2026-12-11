@@ -14,8 +14,12 @@ const fixture = {
   students: [
     { id: 'test', kode: '123', nama: 'Santri Uji', kelas: '7', kamar_id: 'room' },
     { id: 'other', kode: '456', nama: 'Santri Kedua', kelas: '7', kamar_id: 'room' },
+    { id: 'outside', kode: '789', nama: 'Uji Seberang', kelas: '7', kamar_id: 'outside-room' },
   ],
-  rooms: [{ id: 'room', kode: 'R1', nama: 'Kamar Uji' }],
+  rooms: [
+    { id: 'room', kode: 'R1', nama: 'Kamar Uji' },
+    { id: 'outside-room', kode: 'R2', nama: 'Kamar Lain' },
+  ],
   categories: [
     { id: 'shirt', nama: 'Kemeja', aktif: true, batas_jumlah: 9 },
     { id: 'skirt', nama: 'Rok', aktif: true, batas_jumlah: 4 },
@@ -33,13 +37,15 @@ test('input foto merender pemilih santri dan bagian pertama panduan sejak awal',
         ...fixture, defaultStudentId, onClose() {}, onSaved() {},
       }));
       assert.match(html, /aria-label="Tutup form input cepat"/);
-      assert.match(html, /aria-label="Pilih santri"/);
+      assert.match(html, /<select\b[^>]*aria-label="Filter kamar santri"[^>]*>[\s\S]*?<input\b(?=[^>]*aria-label="Pilih santri")(?=[^>]*\slist="[^"]+")[^>]*>/,
+        'Filter kamar harus mendahului input dengan datalist santri');
       assert.ok(html.includes('Bagian 1 dari 3'), 'Panduan bagian 1 tampil sejak awal');
       assert.doesNotMatch(html, /aria-label="Kategori pakaian"|type="file"|Simpan Foto|Lanjut ke input pakaian/, 'input tertutup sebelum panduan selesai');
       const next = html.match(/<button\b[^>]*>Selanjutnya<\/button>/)?.[0];
       assert.ok(next, 'Tombol Selanjutnya tampil sejak awal');
       assert.equal(/\sdisabled(?:[=>\s])/.test(next), !defaultStudentId, 'Selanjutnya hanya aktif setelah santri dipilih');
-      if (defaultStudentId) assert.match(html, /<option value="test" selected="">Santri Uji/);
+      const student = html.match(/<input\b[^>]*aria-label="Pilih santri"[^>]*>/)?.[0];
+      assert.ok(student?.includes(`value="${defaultStudentId ? 'Santri Uji (123)' : ''}"`));
     }
   } finally {
     await vite.close();
@@ -130,6 +136,25 @@ async function browserFlow(fixture) {
     check(fn(), message);
   };
   const student = () => find('[aria-label="Pilih santri"]');
+  const room = () => find('[aria-label="Filter kamar santri"]');
+  const label = (id) => {
+    const { nama, kode } = fixture.students.find(s => s.id === id);
+    return `${nama} (${kode})`;
+  };
+  const options = () => [...student().list.options];
+  const assertOptions = (ids) => {
+    const actual = options();
+    check(actual.map(el => el.value).join('|') === ids.map(label).join('|'), 'Isi atau urutan opsi santri salah');
+    ids.forEach((id, i) => {
+      const { kamar_id } = fixture.students.find(s => s.id === id);
+      check(actual[i].label.includes(fixture.rooms.find(r => r.id === kamar_id).nama), 'Label opsi harus memuat nama kamar');
+    });
+  };
+  const chooseStudent = (id) => {
+    const option = options().find(el => el.value === label(id));
+    check(option, `Opsi santri tidak ditemukan: ${label(id)}`);
+    set(student(), option.value);
+  };
   const category = () => find('[aria-label="Kategori pakaian"]');
   const rules = () => [...document.querySelectorAll('h2')]
     .find(el => el.textContent.trim() === 'Panduan sebelum pendataan')?.closest('section');
@@ -193,13 +218,36 @@ async function browserFlow(fixture) {
     },
   })));
 
-  check(student()?.value === '', 'Pemilih santri harus tampil tanpa pilihan saat Foto dibuka dari Home');
+  check(room()?.matches('select') && room().getClientRects().length && student()?.matches('input[list]') &&
+    student().list?.matches('datalist') && (room().compareDocumentPosition(student()) & Node.DOCUMENT_POSITION_FOLLOWING),
+    'Filter kamar terlihat sebelum satu input santri dengan datalist');
+  const controls = [...document.querySelectorAll('select, input')];
+  check(controls.length === 2 && controls[0] === room() && controls[1] === student(), 'Tidak boleh ada select santri atau input pencarian terpisah');
+  check(student().value === '', 'Pemilih santri harus tampil tanpa pilihan saat Foto dibuka dari Home');
   assertStep(1);
   check(next().matches(':disabled'), 'Selanjutnya harus nonaktif sebelum santri dipilih');
+  assertOptions(['test', 'other', 'outside']);
+  set(student(), 'ujI');
+  assertOptions(['test', 'outside']);
+  check(next().matches(':disabled'), 'Nama parsial tidak boleh memilih santri');
+  set(room(), 'room');
+  set(student(), '');
+  assertOptions(['test', 'other']);
+  set(student(), 'Uji');
+  assertOptions(['test']);
+  set(student(), label('outside'));
+  check(next().matches(':disabled'), 'Label dari kamar lain tidak boleh memilih santri');
+  set(student(), '45');
+  assertOptions(['other']);
+  check(next().matches(':disabled'), 'Kode parsial tidak boleh memilih santri');
   click(next());
   assertStep(1);
-  set(student(), 'other');
+  chooseStudent('other');
   check(next().matches(':enabled'), 'Selanjutnya harus aktif setelah santri dipilih');
+  set(student(), 'Kedu');
+  assertOptions(['other']);
+  check(next().matches(':disabled'), 'Mengedit label terpilih menjadi nama parsial harus membatalkan pilihan');
+  chooseStudent('other');
   click(next());
   assertStep(2);
   click(next());
@@ -215,8 +263,8 @@ async function browserFlow(fixture) {
   assertStep(2);
   click(back());
   assertStep(1);
-  check(student()?.value === 'other' && student().matches(':enabled'), 'Kembali ke bagian 1 harus memungkinkan ganti santri');
-  set(student(), 'test');
+  check(student()?.value === label('other') && student().matches(':enabled'), 'Kembali ke bagian 1 harus memungkinkan ganti santri');
+  chooseStudent('test');
   completeGuide();
   check(!category().value, 'Lanjut harus membuka input tanpa memilih kategori');
   check(document.activeElement === category(), 'Lanjut harus memindahkan fokus ke kategori');
@@ -240,7 +288,7 @@ async function browserFlow(fixture) {
   await waitFor(() => button('Foto Lagi (Santri Sama)'), 'Penyimpanan mock gagal');
   check(calls.length === 3 && calls[0][1].santri_id === 'test', 'Simpan hanya mencatat pakaian dan unggahan foto untuk santri terpilih');
   click(button('Foto Lagi (Santri Sama)'));
-  check(!rules() && !next() && !finish() && category() && gallery() && student().value === 'test' && !preview(),
+  check(!rules() && !next() && !finish() && category() && gallery() && student().value === label('test') && !preview(),
     'Foto lagi harus langsung membuka input untuk santri yang sama');
 
   set(category(), 'shirt');
@@ -248,7 +296,7 @@ async function browserFlow(fixture) {
   set(details(), 'Bordir santri A');
   selectPhoto();
   await waitFor(preview, 'Pratinjau draft belum muncul');
-  set(student(), 'other');
+  chooseStudent('other');
   completeGuide();
   check(!category().value && !color().value && !details().value && !preview(), 'Draft A ikut terbawa ke santri B');
   // Tahan dekode foto B hingga pilihan kembali ke A.
@@ -257,7 +305,7 @@ async function browserFlow(fixture) {
   const blocked = new Promise(resolve => { release = resolve; });
   window.createImageBitmap = async (...args) => { await blocked; return decode(...args); };
   selectPhoto();
-  set(student(), 'test');
+  chooseStudent('test');
   completeGuide();
   check(!gallery().disabled, 'Kompresi foto B tidak boleh memblokir input santri A');
   const revokeUrl = URL.revokeObjectURL;
@@ -269,7 +317,22 @@ async function browserFlow(fixture) {
   check(calls.length === 3, 'Lanjut atau ganti santri tidak boleh menyimpan');
   URL.revokeObjectURL = revokeUrl;
   window.createImageBitmap = decode;
-  set(student(), 'other');
+
+  set(category(), 'skirt');
+  set(color(), 'Hijau');
+  set(details(), 'Draft kamar awal');
+  selectPhoto();
+  await waitFor(preview, 'Pratinjau sebelum pindah kamar belum muncul');
+  set(room(), 'outside-room');
+  assertStep(1);
+  check(!student().value && next().matches(':disabled') && !preview(), 'Pindah kamar harus membatalkan pilihan dan foto yang tidak cocok');
+  assertOptions(['outside']);
+  chooseStudent('outside');
+  completeGuide();
+  check(!category().value && !color().value && !details().value && !preview(), 'Draft kamar lama tidak boleh ikut ke kamar baru');
+  check(calls.length === 3, 'Pindah kamar tidak boleh menyimpan');
+  set(room(), 'room');
+  chooseStudent('other');
   assertStep(1);
   click(find('[aria-label="Tutup form input cepat"]'));
   check(closed, 'Tombol tutup harus berfungsi pada panduan');
@@ -277,7 +340,7 @@ async function browserFlow(fixture) {
   flushSync(() => root.render(createElement(QuickPhotoCapture, {
     ...fixture, key: 'qr', defaultStudentId: 'test', onClose() {}, onSaved() {},
   })));
-  check(student().value === 'test', 'Santri QR harus terpilih');
+  check(student().value === label('test'), 'Santri QR harus menampilkan nama dan kode lengkap');
   assertStep(1);
   check(next().matches(':enabled'), 'Santri QR yang terpilih harus bisa melanjutkan');
   set(student(), '');
