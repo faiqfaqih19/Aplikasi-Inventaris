@@ -15,6 +15,7 @@ test('wali starts with camera scan only, no inventory or manual code entry', asy
     assert.match(html, /<video\b/);
     assert.match(html, /<input\b[^>]*type="file"/);
     assert.match(html, /galeri/i);
+    assert.match(html, /kartu lama atau QR baru dari admin/);
     assert.doesNotMatch(html, /<select|<form|type="text"|Belum ada pakaian/);
   } finally {
     await vite.close();

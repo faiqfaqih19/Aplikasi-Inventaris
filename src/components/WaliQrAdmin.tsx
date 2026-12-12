@@ -38,7 +38,7 @@ export function WaliQrAdmin({ api, student, roomName }: {
   return (
     <section aria-label="QR Wali Santri" className="space-y-3">
       <h3 className="text-sm font-bold">QR Wali Santri</h3>
-      <p className="text-xs text-muted">Hanya QR ini yang dapat dipindai akun wali. QR identitas santri biasa tidak diterima.</p>
+      <p className="text-xs text-muted">QR wali baru dapat dipindai akun wali. Kartu lama T-#### tetap berlaku sampai QR wali diterbitkan ulang atau dicabut. QR identitas santri lain tidak diterima.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="button primary" disabled={busy} onClick={() => void run("POST")}>
           {qr ? "Terbitkan ulang" : "Terbitkan QR wali"}

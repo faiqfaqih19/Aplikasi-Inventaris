@@ -24,7 +24,7 @@ export function WaliScannerView({ videoRef, message, cameraActive, busy, onRetry
     <section className="wali-scanner" aria-labelledby={`${id}-title`} aria-busy={busy}>
       <header className="wali-scanner-head">
         <h2 id={`${id}-title`}>Pindai QR wali</h2>
-        <p>Arahkan kamera ke QR wali dari admin. Jaga QR tetap di dalam bingkai dan cukup terang.</p>
+        <p>Arahkan kamera ke QR wali: kartu lama atau QR baru dari admin. Jaga QR tetap di dalam bingkai dan cukup terang.</p>
       </header>
       <div className="wali-scanner-stage" data-active={cameraActive}>
         <video muted playsInline ref={videoRef} aria-label="Pratinjau kamera" />
@@ -50,7 +50,7 @@ export function WaliScannerView({ videoRef, message, cameraActive, busy, onRetry
           onChange={pick}
         />
         <label htmlFor={`${id}-file`} className="wali-scanner-gallery" aria-disabled={busy}>Pilih dari galeri</label>
-        <p>Gambar hanya dibaca di perangkat ini. Gunakan QR wali dari admin.</p>
+        <p>Gambar hanya dibaca di perangkat ini. Gunakan kartu QR wali lama atau QR baru dari admin.</p>
       </footer>
     </section>
   );

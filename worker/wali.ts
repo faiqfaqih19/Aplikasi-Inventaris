@@ -5,6 +5,8 @@ const grantPrefix = "WG1-";
 const grantTtlSeconds = 600;
 const body43 = "[A-Za-z0-9_-]{43}";
 const qrPattern = new RegExp(`^${qrPrefix}${body43}$`);
+// QR wali lama: kartu T-#### tanpa PIN, disetujui. Hanya 4 digit ASCII persis, tanpa spasi atau sufiks.
+const legacyQrPattern = /^T-[0-9]{4}$/;
 const grantPattern = new RegExp(`^${grantPrefix}${body43}$`);
 
 // 256 bit acak, base64url (43 karakter). Hanya hash SHA-256 yang disimpan di DB.
@@ -22,10 +24,10 @@ function onlyKeys(body: Record<string, unknown>, allowed: string[]) {
   if (Object.keys(body).some((key) => !allowed.includes(key))) throw new HttpError(400, "Terdapat kolom yang tidak dapat dikirim.");
 }
 
-// Hanya token acak WQ1-*. Kode T-#### atau kode santri sengaja ditolak.
+// Hanya WQ1-* acak atau kartu lama T-#### persis. ID santri, URL, dan input manual ditolak.
 export function parseScanBody(body: Record<string, unknown>): string {
   onlyKeys(body, ["qr"]);
-  if (typeof body.qr !== "string" || !qrPattern.test(body.qr)) throw new HttpError(400, "QR tidak valid. Gunakan QR wali yang dicetak admin.");
+  if (typeof body.qr !== "string" || !(qrPattern.test(body.qr) || legacyQrPattern.test(body.qr))) throw new HttpError(400, "QR tidak valid. Gunakan QR wali dari kartu lama atau QR baru dari admin.");
   return body.qr;
 }
 
@@ -113,8 +115,9 @@ export async function phaseWali(request: Request, pathname: string, env: PhaseOn
       const qr = parseScanBody(body);
       await limit(db, `scan:${profile.user_id}`, 20);
       const grant = newWaliToken(grantPrefix);
-      const { data, error } = await db.rpc("wali_scan", {
-        p_token_hash: await hashWaliToken(qr),
+      const legacy = legacyQrPattern.test(qr);
+      const { data, error } = await db.rpc(legacy ? "wali_scan_code" : "wali_scan", {
+        ...(legacy ? { p_kode: qr } : { p_token_hash: await hashWaliToken(qr) }),
         p_grant_hash: await hashWaliToken(grant),
         p_ttl_seconds: grantTtlSeconds,
       });

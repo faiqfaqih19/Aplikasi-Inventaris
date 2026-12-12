@@ -45,7 +45,8 @@ test("wali -> pindai -> input teks -> foto musyrifah menempel otomatis", async (
     const cats = (await call("GET", "/api/kategori", "admin@inventaris.test")).body.data.filter((c) => c.aktif);
     const category = cats.find((c) => c.batas_jumlah === null || c.batas_jumlah >= 2) ?? cats[0];
 
-    const santri = await call("POST", "/api/santri", "admin@inventaris.test", { kode: `WALI-${Date.now()}`, nama: "Uji Wali E2E", kelas: "Uji", kamar_id: k01.id });
+    const santriKode = `T-${String(9000 + Math.floor(Math.random() * 900)).padStart(4, "0")}`;
+    const santri = await call("POST", "/api/santri", "admin@inventaris.test", { kode: santriKode, nama: "Uji Wali E2E", kelas: "Uji", kamar_id: k01.id });
     assert.equal(santri.status, 201);
     created.santri = santri.body.data.id;
 
@@ -73,9 +74,13 @@ test("wali -> pindai -> input teks -> foto musyrifah menempel otomatis", async (
       assert.match(qr, /^WQ1-[A-Za-z0-9_-]{43}$/);
     });
 
-    await t.test("kode lama T-#### dan ID santri ditolak, QR acak diterima", async () => {
-      assert.equal((await call("POST", "/api/wali/scan", waliEmail, { qr: "T-0001" })).status, 400);
+    await t.test("QR lama T-#### tanpa PIN diterima; ID santri dan kode bebas ditolak", async () => {
+      const legacy = await call("POST", "/api/wali/scan", waliEmail, { qr: santriKode });
+      assert.equal(legacy.status, 200, JSON.stringify(legacy.body));
+      assert.equal(legacy.body.data.santri.nama, "Uji Wali E2E");
+      assert.equal((await call("POST", "/api/wali/scan", waliEmail, { qr: "T-9999" })).status, 404);
       assert.equal((await call("POST", "/api/wali/scan", waliEmail, { qr: created.santri })).status, 400);
+      assert.equal((await call("POST", "/api/wali/scan", waliEmail, { qr: "t-0001" })).status, 400);
     });
 
     let grant;

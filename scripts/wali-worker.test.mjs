@@ -21,15 +21,22 @@ test('QR token is unguessable and only its hash is derivable', async () => {
   } finally { await close(); }
 });
 
-test('scan accepts only the random QR token, never T-#### or student code', async () => {
+test('scan accepts WQ1 token and exact legacy T-#### guardian QR only', async () => {
   const { mod, close } = await load();
   try {
     const { newWaliToken, parseScanBody } = mod;
     const token = newWaliToken('WQ1-');
     assert.equal(parseScanBody({ qr: token }), token);
-    assert.throws(() => parseScanBody({ qr: 'T-0001' }), { status: 400 });
-    assert.throws(() => parseScanBody({ qr: 'SNT-2026-0001' }), { status: 400 });
+    assert.equal(parseScanBody({ qr: 'T-0001' }), 'T-0001');
+    assert.equal(parseScanBody({ qr: 'T-9999' }), 'T-9999');
+    for (const bad of [
+      'T-001', 'T-00001', 'T-000A', 't-0001', 'T0001', 'T-0001 ', ' T-0001', 'T-0001\n', 'T-٠٠٠١', 'T-0001-1234', 'T-0001:1234', 'T-0001 1234', 'T-0001?pin=1234',
+      'SNT-2026-0001', uuid, 'https://x/T-0001', 'https://x/?qr=T-0001', 'WQ1-short', 'WQ1-' + 'a'.repeat(44), 'WG1-' + 'a'.repeat(43), '',
+    ]) assert.throws(() => parseScanBody({ qr: bad }), { status: 400 }, JSON.stringify(bad));
+    for (const bad of [undefined, null, 1, ['T-0001'], { qr: 'T-0001' }]) assert.throws(() => parseScanBody({ qr: bad }), { status: 400 });
     assert.throws(() => parseScanBody({}), { status: 400 });
+    assert.throws(() => parseScanBody({ qr: 'T-0001', pin: '1234' }), { status: 400 });
+    assert.throws(() => parseScanBody({ qr: 'T-0001', santri_id: uuid }), { status: 400 });
   } finally { await close(); }
 });
 
