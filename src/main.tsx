@@ -1026,7 +1026,7 @@ function App() {
               <div className="toolbar right">
                 <button
                   className="button primary"
-                  onClick={() => startEdit({}, "Tambah akun petugas")}
+                  onClick={() => startEdit({ role: "musyrifah" }, "Tambah akun petugas")}
                 >
                   ＋ Tambah petugas
                 </button>
