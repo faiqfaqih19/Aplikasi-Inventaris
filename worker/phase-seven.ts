@@ -82,8 +82,13 @@ const categoryCounts = (clothes: Clothing[]) => {
   return counts;
 };
 
+function inventoryAccess(profile: Profile): InventoryRole {
+  if (profile.role !== "admin" && profile.role !== "musyrifah") throw new HttpError(403, "Akses rincian inventaris ditolak.");
+  return profile.role;
+}
+
 async function readOverview(db: SupabaseClient, profile: Profile, forOverview: boolean, forAnomalies = false) {
-  const role: InventoryRole = profile.role;
+  const role = inventoryAccess(profile);
   const admin = role === "admin";
   const needsAssignments = (forOverview || forAnomalies) && (admin || role === "musyrifah");
   const needsSync = admin && (forOverview || forAnomalies);
@@ -350,7 +355,7 @@ export async function phaseSeven(request: Request, pathname: string, env: PhaseO
   if (route !== "overview" && route !== "export" && !studentDetail) return null;
   try {
     const { db, profile } = await authorize(request, env);
-    if (studentDetail) return await readStudentDetail(db, profile.role, fieldUuid(studentDetail[1]));
+    if (studentDetail) return await readStudentDetail(db, inventoryAccess(profile), fieldUuid(studentDetail[1]));
     if (route === "export") return await exportDataset(request, db, profile);
     const { payload } = await readOverview(db, profile, true);
     return respond(payload);

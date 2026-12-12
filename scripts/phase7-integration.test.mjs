@@ -76,8 +76,8 @@ test("Fase 7: API penjelajah database dan cakupan akses", async (t) => {
     tokens.set(email, data.session.access_token);
   }
 
-  const [admin, koord, musyrifah] = await Promise.all(
-    [ADMIN, KOORD, M1].map((email) => readData(OVERVIEW, email)),
+  const [admin, musyrifah] = await Promise.all(
+    [ADMIN, M1].map((email) => readData(OVERVIEW, email)),
   );
   const k01 = admin.kamar.find((room) => room.kode === "K01");
   const k02 = admin.kamar.find((room) => room.kode === "K02");
@@ -86,17 +86,21 @@ test("Fase 7: API penjelajah database dan cakupan akses", async (t) => {
   const santriK02 = admin.santri.find((student) => student.kamar_id === k02.id);
   assert.ok(santriK01 && santriK02?.kode, "Fixture santri di K01 dan K02 harus tersedia");
 
-  await t.test("admin dan koordinator melihat K01 dan K02; admin_extra hanya untuk admin", () => {
+  await t.test("koordinator ditolak 403 pada penjelajah database dan ekspor; admin melihat K01 dan K02", async () => {
+    for (const route of [OVERVIEW, detail("00000000-0000-4000-8000-000000000001"), csv("santri")]) {
+      assert.equal((await request(route, KOORD)).status, 403, route);
+    }
+  });
+
+  await t.test("admin melihat K01 dan K02; admin_extra hanya untuk admin", () => {
     assert.equal(admin.role, "admin");
-    assert.equal(koord.role, "koordinator");
     assert.equal(musyrifah.role, "musyrifah");
-    for (const overview of [admin, koord]) {
+    for (const overview of [admin]) {
       for (const room of [k01, k02]) {
         assert.ok(overview.kamar.some(({ id }) => id === room.id), `${overview.role}: kamar ${room.kode} hilang`);
       }
     }
     assert.ok(admin.admin_extra && typeof admin.admin_extra === "object");
-    assert.equal(koord.admin_extra, undefined);
     assert.equal(musyrifah.admin_extra, undefined);
   });
 
@@ -107,7 +111,7 @@ test("Fase 7: API penjelajah database dan cakupan akses", async (t) => {
   });
 
   await t.test("detail santri mengikuti cakupan kamar", async () => {
-    for (const email of [ADMIN, KOORD, M1]) {
+    for (const email of [ADMIN, M1]) {
       const data = await readData(detail(santriK01.id), email);
       assert.equal(data.santri.id, santriK01.id);
     }
@@ -118,8 +122,8 @@ test("Fase 7: API penjelajah database dan cakupan akses", async (t) => {
   });
 
   for (const dataset of DATASETS) {
-    await t.test(`ekspor ${dataset}: CSV untuk ketiga peran; tidak bocor santri K02 ke musyrifah01`, async () => {
-      for (const email of [ADMIN, KOORD, M1]) {
+    await t.test(`ekspor ${dataset}: CSV untuk admin dan musyrifah; tidak bocor santri K02 ke musyrifah01`, async () => {
+      for (const email of [ADMIN, M1]) {
         const response = await request(csv(dataset), email);
         assert.equal(response.status, 200, `${email}: ${dataset}`);
         assert.match(response.headers.get("content-type") ?? "", /^text\/csv(?:\s*;|\s*$)/i);

@@ -151,17 +151,17 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     assert.equal(good.body.data.checksum, sha);
   });
 
-  await t.test("private photo read is allowed for Kamar 01 & Koordinator, denied for Kamar 02", async () => {
+  await t.test("private photo read is allowed for Kamar 01, denied for Kamar 02 and Koordinator", async () => {
     const okMusyrifah = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
       headers: { Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
     });
     assert.equal(okMusyrifah.status, 200);
     assert.equal(okMusyrifah.headers.get("content-type"), "image/webp");
 
-    const okCoord = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
+    const deniedCoord = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
       headers: { Authorization: `Bearer ${tokens.get("koordinator@inventaris.test")}` },
     });
-    assert.equal(okCoord.status, 200);
+    assert.equal(deniedCoord.status, 403);
 
     const deniedOtherRoom = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
       headers: { Authorization: `Bearer ${tokens.get("musyrifah02@inventaris.test")}` },
@@ -229,7 +229,7 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     assert.equal(clothing.body.data.warna_ai_status, null);
   });
 
-  await t.test("koordinator can delete a room photo but cannot upload one", async () => {
+  await t.test("koordinator can neither upload nor delete a room photo; admin can", async () => {
     const init = await request("POST", "/api/uploads/init", "musyrifah01@inventaris.test", {
       pakaian_id: createdClothingId,
       mime_type: "image/webp",
@@ -253,10 +253,12 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     });
     assert.equal(denied.status, 403);
 
-    const deleted = await request("DELETE", `/api/foto/${fotoId}`, "koordinator@inventaris.test");
+    const coordinatorDelete = await request("DELETE", `/api/foto/${fotoId}`, "koordinator@inventaris.test");
+    assert.equal(coordinatorDelete.status, 403);
+    const deleted = await request("DELETE", `/api/foto/${fotoId}`, "admin@inventaris.test");
     assert.equal(deleted.status, 200);
     const gone = await fetch(`${workerUrl}/api/foto/${fotoId}/file`, {
-      headers: { Authorization: `Bearer ${tokens.get("koordinator@inventaris.test")}` },
+      headers: { Authorization: `Bearer ${tokens.get("admin@inventaris.test")}` },
     });
     assert.equal(gone.status, 404);
   });

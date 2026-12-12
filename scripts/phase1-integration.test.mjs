@@ -139,9 +139,9 @@ test("Phase 1 authorization, scoped reads, and ordinary demo workflows", async (
     }
   });
 
-  await t.test("coordinator can review all rooms but cannot change admin masters", async () => {
-    const rows = await listRoute("/api/santri", "koordinator@inventaris.test");
-    assert.ok(rows.length >= 12);
+  await t.test("coordinator cannot read the roster or change admin masters", async () => {
+    const roster = await request("GET", "/api/santri", "koordinator@inventaris.test");
+    assert.equal(roster.status, 403);
     // Reuse an existing unique category so a broken authorization check cannot leave test data behind.
     const write = await request("POST", "/api/kategori", "koordinator@inventaris.test", { nama: "seragam sekolah", aktif: true });
     assert.equal(write.status, 403);

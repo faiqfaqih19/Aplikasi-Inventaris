@@ -160,7 +160,10 @@ test("Phase 4 UAT security, server upload validation, CSV export, and post-verif
     });
     assert.equal(musyrifahDenied.status, 403);
 
-    for (const email of ["admin@inventaris.test", "koordinator@inventaris.test"]) {
+    const coordinatorDenied = await request("GET", "/api/export/csv", "koordinator@inventaris.test");
+    assert.equal(coordinatorDenied.status, 403);
+
+    for (const email of ["admin@inventaris.test"]) {
       const res = await fetch(`${workerUrl}/api/export/csv`, {
         headers: { Authorization: `Bearer ${tokens.get(email)}` },
       });
@@ -219,7 +222,7 @@ test("Phase 4 UAT security, server upload validation, CSV export, and post-verif
     assert.equal(submitRes.status, 200);
     assert.equal(submitRes.body.data.status_pendataan, "menunggu_verifikasi");
 
-    const verifyRes = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
+    const verifyRes = await request("POST", `/api/santri/${santriK01.id}/verify`, "admin@inventaris.test", {
       status: "disetujui",
       catatan: "Terverifikasi sebelum uji revisi",
     });
@@ -243,7 +246,7 @@ test("Phase 4 UAT security, server upload validation, CSV export, and post-verif
     // Uji juga penambahan pakaian baru setelah verifikasi ulang
     const resubmitRes = await request("POST", `/api/santri/${santriK01.id}/submit`, "musyrifah01@inventaris.test", {});
     assert.equal(resubmitRes.status, 200);
-    const reverifyRes = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
+    const reverifyRes = await request("POST", `/api/santri/${santriK01.id}/verify`, "admin@inventaris.test", {
       status: "disetujui",
       catatan: "Terverifikasi ulang sebelum uji tambah pakaian",
     });

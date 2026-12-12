@@ -52,6 +52,7 @@ type RoomProgress = {
   nama: string;
   total_santri: number;
   santri_terdata: number;
+  santri_difoto?: number;
 };
 
 const percent = new Intl.NumberFormat("id-ID", { style: "percent", maximumFractionDigits: 1 });
@@ -74,11 +75,12 @@ export function RoomDashboard({ rooms, onOpenRoom, busy, error, onRetry }: {
   busy: boolean;
   error: string;
   onRetry: () => void;
-  onOpenRoom: (id: string) => void;
+  onOpenRoom?: (id: string) => void;
 }) {
   const groups = new Map<(typeof rayons)[number] | "Lainnya", RoomProgress[]>(
     [...rayons, "Lainnya" as const].map((rayon) => [rayon, []]),
   );
+  const Card = onOpenRoom ? "button" : "article";
   let total = 0;
   let recorded = 0;
   for (const room of rooms ?? []) {
@@ -114,7 +116,7 @@ export function RoomDashboard({ rooms, onOpenRoom, busy, error, onRetry }: {
         <div className="room-dashboard__heading">
           <div>
             <h2>Seluruh Kamar</h2>
-            <p>Pilih kamar untuk melihat daftar santri.</p>
+            <p>{onOpenRoom ? "Pilih kamar untuk melihat daftar santri." : "Pantau pendataan dan foto per kamar."}</p>
           </div>
           {rooms && <span className="room-dashboard__badge">{fmt(rooms.length)} kamar</span>}
         </div>
@@ -135,20 +137,24 @@ export function RoomDashboard({ rooms, onOpenRoom, busy, error, onRetry }: {
             </div>
             <div className="room-dashboard__grid">
               {list.sort((a, b) => natural.compare(a.kode.trim(), b.kode.trim()) || natural.compare(a.nama, b.nama)).map((room) => (
-                <button className="room-dashboard__room" type="button" key={room.id} onClick={() => onOpenRoom(room.id)}>
+                <Card className="room-dashboard__room" key={room.id} {...(onOpenRoom ? { type: "button" as const, onClick: () => onOpenRoom(room.id) } : {})}>
                   <span className="room-dashboard__room-heading">
                     <BedDouble className="room-dashboard__bed" size={19} aria-hidden />
                     <span>
                       <strong>{room.nama}</strong>
                       {room.kode !== room.nama && <span className="room-dashboard__code">{room.kode}</span>}
                     </span>
-                    <ChevronRight className="room-dashboard__chevron" size={17} aria-hidden />
+                    {onOpenRoom && <ChevronRight className="room-dashboard__chevron" size={17} aria-hidden />}
                   </span>
-                  <span className="room-dashboard__room-count">{santriCount(room.santri_terdata, room.total_santri)}</span>
+                  <span className="room-dashboard__room-count">{santriCount(room.santri_terdata, room.total_santri)}{room.santri_difoto !== undefined && " sudah didata"}</span>
                   {room.total_santri > 0 && (
                     <progress aria-hidden="true" value={room.santri_terdata} max={room.total_santri} />
                   )}
-                </button>
+                  {room.santri_difoto !== undefined && <>
+                    <span className="room-dashboard__room-count">{santriCount(room.santri_difoto, room.total_santri)} sudah difoto</span>
+                    {room.total_santri > 0 && <progress aria-hidden="true" value={room.santri_difoto} max={room.total_santri} />}
+                  </>}
+                </Card>
               ))}
             </div>
           </section>

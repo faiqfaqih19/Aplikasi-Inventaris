@@ -56,6 +56,13 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
     assert.equal(m1Dash.status, 200);
     assert.equal(m1Dash.body.data.rooms.length, 1);
     assert.equal(m1Dash.body.data.rooms[0].kode, "K01");
+    assert.ok(Number.isInteger(m1Dash.body.data.rooms[0].santri_difoto));
+
+    const koorDash = await request("GET", "/api/dashboard", "koordinator@inventaris.test");
+    assert.equal(koorDash.status, 200);
+    assert.deepEqual(Object.keys(koorDash.body.data).sort(), ["rooms", "totals"]);
+    assert.deepEqual(Object.keys(koorDash.body.data.totals).sort(), ["belum_dimulai", "diproses", "foto_siap", "menunggu_verifikasi", "pakaian_aktif", "perlu_perbaikan", "santri", "terverifikasi"]);
+    for (const room of koorDash.body.data.rooms) assert.ok(Number.isInteger(room.santri_difoto));
   });
 
   await t.test("room progress counts a student once until the last active item is archived", async () => {
@@ -123,12 +130,17 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
     });
     assert.equal(musyrifahVerify.status, 403);
 
-    const rejectWithoutNote = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
+    const koordinatorVerify = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
+      status: "disetujui",
+    });
+    assert.equal(koordinatorVerify.status, 403);
+
+    const rejectWithoutNote = await request("POST", `/api/santri/${santriK01.id}/verify`, "admin@inventaris.test", {
       status: "perlu_perbaikan",
     });
     assert.equal(rejectWithoutNote.status, 400);
 
-    const rejectWithNote = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
+    const rejectWithNote = await request("POST", `/api/santri/${santriK01.id}/verify`, "admin@inventaris.test", {
       status: "perlu_perbaikan",
       catatan: "Tambahkan foto tampak belakang",
     });
@@ -139,7 +151,7 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
     assert.equal(resubmit.status, 200);
     assert.equal(resubmit.body.data.status_pendataan, "menunggu_verifikasi");
 
-    const approve = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
+    const approve = await request("POST", `/api/santri/${santriK01.id}/verify`, "admin@inventaris.test", {
       status: "disetujui",
       catatan: "Sudah lengkap",
     });

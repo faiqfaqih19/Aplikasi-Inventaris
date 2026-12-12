@@ -120,8 +120,12 @@ test("Phase 6 delete: santri, kamar, kategori, dan foto pakaian", async (t) => {
     assert.ok((await request("GET", "/api/kategori", ADMIN)).body.data.some((c) => c.id === category.id));
   });
 
-  await t.test("musyrifah01, koordinator, dan admin dapat menghapus foto santri Kamar 01", async () => {
-    for (const email of [M1, KOORD, ADMIN]) {
+  await t.test("koordinator ditolak 403 menghapus foto; musyrifah01 dan admin dapat menghapus foto santri Kamar 01", async () => {
+    const protectedPhoto = await createReadyPhoto(M1, santriK01.id, category.id);
+    assert.equal((await request("DELETE", `/api/foto/${protectedPhoto}`, KOORD)).status, 403);
+    assert.equal((await fetchFile(protectedPhoto, ADMIN)).status, 200, "foto tetap ada setelah koordinator ditolak");
+    assert.equal((await request("DELETE", `/api/foto/${protectedPhoto}`, ADMIN)).status, 200);
+    for (const email of [M1, ADMIN]) {
       const photoId = await createReadyPhoto(M1, santriK01.id, category.id);
       assert.equal((await fetchFile(photoId, email)).status, 200);
       const del = await request("DELETE", `/api/foto/${photoId}`, email);

@@ -3,6 +3,7 @@ import { ClothingRules } from "./ClothingRules";
 import { QrCode } from "lucide-react";
 import { compressPhotoToWebp, formatBytes, type CompressedPhoto } from "../lib/image";
 import { VerificationPanel } from "./PhaseThreeViews";
+import { WaliQrAdmin } from "./WaliQrAdmin";
 import { QrBadge } from "./QrBadge";
 
 export type PhotoItem = {
@@ -119,6 +120,7 @@ export function StudentGallery({
   categories,
   canRecord,
   canVerify,
+  canIssueWaliQr = false,
   token,
   api,
   onBack,
@@ -131,6 +133,7 @@ export function StudentGallery({
   categories: CategorySummary[];
   canRecord: boolean;
   canVerify: boolean;
+  canIssueWaliQr?: boolean;
   token: string | undefined;
   api: <T>(path: string, options?: RequestInit) => Promise<T>;
   onBack: () => void;
@@ -489,6 +492,8 @@ export function StudentGallery({
           />
         </section>
       )}
+
+      {canIssueWaliQr && <WaliQrAdmin api={api} student={student} roomName={roomName} />}
 
       <VerificationPanel
         studentId={student.id}

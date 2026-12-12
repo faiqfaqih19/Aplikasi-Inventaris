@@ -26,6 +26,12 @@ function render(overrides) {
   return renderToStaticMarkup(createElement(dashboard.RoomDashboard, { ...props, ...overrides }));
 }
 
+test('Koordinator melihat kedua indikator tanpa tautan ke daftar santri', () => {
+  const html = render({onOpenRoom: undefined, rooms: [{...room('a', 'ASIYAH1', 'Asiyah 1', 8, 5), santri_difoto: 2}]});
+  assert.match(html, /2 dari 8 santri sudah difoto/);
+  assert.doesNotMatch(html, /<button|Pilih kamar/);
+});
+
 test('SSR: ringkasan menghitung progres berbobot dari santri yang terdata', () => {
   const rooms = [room('a', 'ASIYAH1', 'Kamar Uji A', 2, 2), room('b', 'ASMAA1', 'Kamar Uji B', 8, 1)];
   const html = render({ rooms });

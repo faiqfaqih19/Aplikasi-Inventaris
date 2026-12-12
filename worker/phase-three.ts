@@ -92,8 +92,8 @@ function requireSubmitter(profile: Profile) {
 }
 
 function requireVerifier(profile: Profile) {
-  if (profile.role !== "admin" && profile.role !== "koordinator") {
-    throw new HttpError(403, "Hanya admin atau koordinator yang dapat memverifikasi santri.");
+  if (profile.role !== "admin") {
+    throw new HttpError(403, "Hanya admin yang dapat memverifikasi santri.");
   }
 }
 
@@ -129,9 +129,16 @@ async function listAll<T>(
   }
 }
 
-async function handleDashboard(request: Request, path: string[], db: SupabaseClient) {
+async function handleDashboard(request: Request, path: string[], db: SupabaseClient, profile: Profile) {
   if (path.length !== 1) return fail(404, "Rute tidak ditemukan.");
   if (request.method !== "GET") return fail(405, "Metode tidak tersedia.");
+
+  // Koordinator hanya menerima agregat per kamar dari RPC; tabel sensitif tidak dapat dibaca langsung.
+  if (profile.role === "koordinator") {
+    const { data, error } = await db.rpc("dashboard_progress");
+    checkRpcDb(error);
+    return respond(data);
+  }
 
   const [santriList, kamarList, pakaianList] = await Promise.all([
     listAll<SantriRow>((from, to) =>
@@ -168,6 +175,7 @@ async function handleDashboard(request: Request, path: string[], db: SupabaseCli
       nama: string;
       total_santri: number;
       santri_terdata: number;
+      santri_difoto: number;
       terverifikasi: number;
       menunggu_verifikasi: number;
       perlu_perbaikan: number;
@@ -183,6 +191,7 @@ async function handleDashboard(request: Request, path: string[], db: SupabaseCli
       nama: room.nama,
       total_santri: 0,
       santri_terdata: 0,
+      santri_difoto: 0,
       terverifikasi: 0,
       menunggu_verifikasi: 0,
       perlu_perbaikan: 0,
@@ -192,6 +201,11 @@ async function handleDashboard(request: Request, path: string[], db: SupabaseCli
   }
 
   const recorded = new Set(pakaianList.filter(p => p.status === "aktif").map(p => p.santri_id));
+  const photographed = new Set(
+    pakaianList
+      .filter(p => p.status === "aktif" && Array.isArray(p.foto_pakaian) && p.foto_pakaian.some(f => f.status_upload === "ready"))
+      .map(p => p.santri_id),
+  );
   for (const s of santriList) {
     if (s.status_pendataan in totals) {
       totals[s.status_pendataan] += 1;
@@ -200,6 +214,7 @@ async function handleDashboard(request: Request, path: string[], db: SupabaseCli
     if (roomStats) {
       roomStats.total_santri += 1;
       if (recorded.has(s.id)) roomStats.santri_terdata += 1;
+      if (photographed.has(s.id)) roomStats.santri_difoto += 1;
       if (s.status_pendataan in roomStats) {
         roomStats[s.status_pendataan] += 1;
       }
@@ -367,7 +382,7 @@ export async function phaseThree(request: Request, pathname: string, env: PhaseO
 
   try {
     const { db, profile } = await authorize(request, env);
-    if (isDashboard) return await handleDashboard(request, path, db);
+    if (isDashboard) return await handleDashboard(request, path, db, profile);
     if (isSantriAction && path[2] === "submit") return await handleSantriSubmit(request, path[1], db, profile);
     if (isSantriAction && path[2] === "verify") return await handleSantriVerify(request, path[1], db, profile);
     if (isVerifikasi) return await handleVerifikasi(request, path, db);

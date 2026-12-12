@@ -14,6 +14,7 @@ import {
 import { compressPhotoToWebp, type CompressedPhoto } from "../lib/image";
 import { StudentCodeScanner } from "./StudentCodeScanner";
 import { ClothingRules } from "./ClothingRules";
+import { ClothingMatchPanel } from "./ClothingMatchPanel";
 
 export type QuickCaptureStudent = {
   id: string;
@@ -574,6 +575,28 @@ export function QuickPhotoCapture({
               </div>
             )}
           </div>
+
+          {compressed && selectedStudent && (
+            <ClothingMatchPanel
+              key={compressed.checksum}
+              studentId={selectedStudent.id}
+              photo={compressed}
+              categories={categories}
+              api={api}
+              disabled={saving || compressing}
+              onBusy={setSaving}
+              onDone={async (categoryName) => {
+                setSavedSuccess({
+                  studentId: selectedStudent.id,
+                  studentName: selectedStudent.nama,
+                  studentCode: selectedStudent.kode,
+                  roomName: getRoomName(selectedStudent.kamar_id),
+                  categoryName,
+                });
+                await onSaved(selectedStudent.id, false);
+              }}
+            />
+          )}
 
           <details>
             <summary className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold">Detail tambahan (opsional)</summary>

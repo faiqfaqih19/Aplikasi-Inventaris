@@ -34,13 +34,13 @@ export type PhaseOneEnv = {
   IMAGES?: ImageTransformer;
 };
 
-type Role = "admin" | "koordinator" | "musyrifah";
+type Role = "admin" | "koordinator" | "musyrifah" | "wali";
 export type Profile = { user_id: string; nama: string; email: string; role: Role; aktif: boolean };
 type Payload = Record<string, unknown>;
 type FieldRule = (value: unknown) => unknown;
 type Rules = Record<string, FieldRule>;
 
-const roles = ["admin", "koordinator", "musyrifah"] as const;
+const roles = ["admin", "koordinator", "musyrifah", "wali"] as const;
 const staffColumns = "user_id,nama,email,role,aktif";
 const pageSize = 500;
 const maxRequestBytes = 1_048_576;
@@ -215,6 +215,14 @@ function requireAdmin(profile: Profile) {
   if (profile.role !== "admin") throw new HttpError(403, "Tindakan ini hanya tersedia untuk admin.");
 }
 
+export function canUseRoute(role: Role, method: string, path: string): boolean {
+  if (role === "admin") return true;
+  if (path === "/api/session" && method === "GET") return true;
+  if (role === "wali") return method === "POST" && (path === "/api/wali/scan" || path === "/api/wali/input");
+  if (role === "koordinator") return method === "GET" && path === "/api/dashboard";
+  return role === "musyrifah" && !path.startsWith("/api/admin/") && !path.startsWith("/api/wali/");
+}
+
 export async function authorize(request: Request, env: PhaseOneEnv) {
   const token = request.headers.get("Authorization")?.match(/^Bearer ([^\s,]+)$/i)?.[1];
   if (!token) throw new HttpError(401, "Silakan masuk untuk melanjutkan.");
@@ -234,6 +242,7 @@ export async function authorize(request: Request, env: PhaseOneEnv) {
   checkDb(error);
   const profile = data as Profile | null;
   if (!profile?.aktif) throw new HttpError(403, "Akun tidak aktif atau sesi sudah dicabut. Hubungi admin jika perlu.");
+  if (!canUseRoute(profile.role, request.method, new URL(request.url).pathname)) throw new HttpError(403, "Menu ini tidak tersedia untuk peran Anda.");
   return { db, profile };
 }
 

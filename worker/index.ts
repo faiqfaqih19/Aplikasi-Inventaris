@@ -1,4 +1,6 @@
 import { handleDriveQueue, phaseFive, type DriveQueueBatch } from "./phase-five";
+import { phaseWali } from "./wali";
+import { phaseClothingMatch } from "./clothing-match";
 import { phaseFour } from "./phase-four";
 import { phaseOne, type PhaseOneEnv } from "./phase-one";
 import { phaseSeven } from "./phase-seven";
@@ -15,6 +17,10 @@ export default {
     }
 
     if (pathname.startsWith("/api/")) {
+      const wali = await phaseWali(request, pathname, env);
+      if (wali) return wali;
+      const match = await phaseClothingMatch(request, pathname, env);
+      if (match) return match;
       const phaseSevenResponse = await phaseSeven(request, pathname, env);
       if (phaseSevenResponse) return phaseSevenResponse;
       const phaseFiveResponse = await phaseFive(request, pathname, env);

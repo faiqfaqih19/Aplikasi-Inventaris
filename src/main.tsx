@@ -8,6 +8,7 @@ import {
   ClothingSearch,
   VerificationQueue,
 } from "./components/PhaseThreeViews";
+import { WaliEntry } from "./components/WaliEntry";
 import { RoomDashboard } from "./components/PurityDashboard";
 import {
   PurityLayout,
@@ -19,7 +20,7 @@ import { GlobalQuickJump } from "./components/GlobalQuickJump";
 import { StudentQuickInspector } from "./components/StudentQuickInspector";
 import "./styles.css";
 
-type Role = "admin" | "koordinator" | "musyrifah";
+type Role = "admin" | "koordinator" | "musyrifah" | "wali";
 type UserProfile = {
   user_id: string;
   nama: string;
@@ -59,7 +60,7 @@ type Page =
   | "sinkron";
 type DashboardStats = {
   totals: { menunggu_verifikasi: number; perlu_perbaikan: number };
-  rooms: (Room & { total_santri: number; santri_terdata: number })[];
+  rooms: (Room & { total_santri: number; santri_terdata: number; santri_difoto: number })[];
 };
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
@@ -205,6 +206,12 @@ function App() {
         return;
       }
       setProfile(me);
+      if (me.role === "wali") return;
+      if (me.role === "koordinator") {
+        const summary = await api<DashboardStats>("/api/dashboard");
+        if (generation.current === requestGeneration) setDashboardStats(summary);
+        return;
+      }
       const [r, s, c, d] = await Promise.all([
         api<Room[]>("/api/kamar"),
         api<Student[]>("/api/santri"),
@@ -300,7 +307,7 @@ function App() {
     if (session) void load();
   }, [session, load]);
   useEffect(() => {
-    if (!session || !profile) return;
+    if (!session || !profile || profile.role === "wali" || profile.role === "koordinator") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -472,7 +479,7 @@ function App() {
             <br />
             Pakaian Santri
           </h1>
-          <p className="muted">Masuk dengan akun petugas untuk melanjutkan.</p>
+          <p className="muted">Masuk dengan akun pondok untuk melanjutkan.</p>
           {error && (
             <div className="alert error" role="alert">
               {error}
@@ -525,6 +532,17 @@ function App() {
         </div>
       </main>
     );
+
+  if (profile.role === "wali" || profile.role === "koordinator") return (
+    <main className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+      <header className="flex items-center justify-between gap-3"><h1 className="text-xl font-bold">{roleLabel(profile.role)}</h1>
+        <button className="button" onClick={signOut}>Keluar</button></header>
+      {profile.role === "wali" ? <WaliEntry api={api} /> : <>
+        <button className="button" disabled={busy} onClick={() => void load()}>Perbarui progres</button>
+        <RoomDashboard rooms={dashboardStats?.rooms ?? null} busy={busy} error={error} onRetry={() => void load()} />
+      </>}
+    </main>
+  );
 
   const nav: { id: Page; label: string; group: string }[] = [
     { id: "dashboard", label: "Ringkasan", group: "UTAMA" },
@@ -692,7 +710,8 @@ function App() {
               roomName={roomName(students.find((s) => s.id === selectedStudentId)!.kamar_id)}
               categories={categories}
               canRecord={profile.role === "admin" || profile.role === "musyrifah"}
-              canVerify={isAdmin || isCoordinator}
+              canVerify={isAdmin}
+              canIssueWaliQr={isAdmin}
               token={session?.access_token}
               api={api}
               onBack={() => setSelectedStudentId(null)}
@@ -1178,7 +1197,7 @@ function App() {
               </p>
               <p>
                 <strong>2. Pengajuan Verifikasi:</strong> Musyrifah atau admin
-                mengajukan santri yang sudah lengkap agar diperiksa koordinator.
+                mengajukan santri yang sudah lengkap agar diperiksa admin.
               </p>
               <p>
                 <strong>3. Verifikasi Koordinator:</strong> Koordinator atau
@@ -1429,6 +1448,7 @@ function App() {
                           }
                         >
                           <option value="musyrifah">Musyrifah</option>
+                          <option value="wali">Wali Santri (akun bersama)</option>
                           <option value="koordinator">Koordinator</option>
                           <option value="admin">Admin</option>
                         </select>
@@ -1625,7 +1645,7 @@ function roleLabel(role: Role) {
     ? "Admin"
     : role === "koordinator"
       ? "Koordinator"
-      : "Musyrifah";
+      : role === "wali" ? "Wali Santri" : "Musyrifah";
 }
 function Empty({
   title,
