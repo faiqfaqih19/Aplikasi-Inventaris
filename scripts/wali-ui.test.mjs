@@ -12,8 +12,10 @@ test('wali starts with camera scan only, no inventory or manual code entry', asy
     const { WaliEntry } = existsSync(new URL(`..${path}`, import.meta.url)) ? await vite.ssrLoadModule(path) : {};
     assert.equal(typeof WaliEntry, 'function', 'WaliEntry not exported');
     const html = renderToStaticMarkup(createElement(WaliEntry, { api: () => assert.fail('No request before scan') }));
-    assert.match(html, /<button[^>]*>Pindai QR santri<\/button>/);
-    assert.doesNotMatch(html, /<input|<select|<form|<a[ >]|<video/);
+    assert.match(html, /<video\b/);
+    assert.match(html, /<input\b[^>]*type="file"/);
+    assert.match(html, /galeri/i);
+    assert.doesNotMatch(html, /<select|<form|type="text"|Belum ada pakaian/);
   } finally {
     await vite.close();
   }

@@ -127,7 +127,9 @@ test('wali entry still starts with scan only', async () => {
   const { mod, close } = await load();
   try {
     const html = renderToStaticMarkup(createElement(mod.WaliEntry, { api: () => assert.fail('No request before scan') }));
-    assert.match(html, /<button[^>]*>Pindai QR santri<\/button>/);
-    assert.doesNotMatch(html, /<input|<select|<form|<a[ >]|<video|Belum ada pakaian/);
+    assert.match(html, /<video\b/);
+    assert.match(html, /<input\b[^>]*type="file"/);
+    assert.match(html, /galeri/i);
+    assert.doesNotMatch(html, /<select|<form|type="text"|Belum ada pakaian/);
   } finally { await close(); }
 });

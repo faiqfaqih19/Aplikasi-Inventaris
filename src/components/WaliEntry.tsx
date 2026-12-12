@@ -1,4 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { WaliScannerView } from "./WaliScannerView";
+import { readCodeImage } from "../lib/read-code-image";
 import { startStudentCodeScan } from "./StudentCodeScanner";
 
 export type WaliApi = <T>(path: string, options?: RequestInit) => Promise<T>;
@@ -94,7 +96,7 @@ export function WaliCards({ view, onRetry }: { view: WaliListView; onRetry: () =
 }
 
 export function WaliEntry({ api }: { api: WaliApi }) {
-  const [phase, setPhase] = useState<Phase>("idle");
+  const [phase, setPhase] = useState<Phase>("scanning");
   const [grant, setGrant] = useState<WaliGrant | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -104,6 +106,8 @@ export function WaliEntry({ api }: { api: WaliApi }) {
   const [ciriKhusus, setCiriKhusus] = useState("");
   // Satu request_id per formulir: retry memakai id sama agar server tidak mencatat ganda.
   const requestId = useRef<string>("");
+  const stopCamera = useRef<() => void>(() => {});
+  const [cameraActive, setCameraActive] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const deadline = useRef(0);
   const generation = useRef(0);
@@ -123,11 +127,13 @@ export function WaliEntry({ api }: { api: WaliApi }) {
     setMotif("");
     setCiriKhusus("");
     setMessage(text);
-    setPhase("idle");
+    setPhase(text ? "idle" : "scanning");
   };
 
-  const onScanned = useEffectEvent(async (qr: string) => {
-    const requestGeneration = generation.current;
+  async function verifyCode(qr: string, requestGeneration: number) {
+    if (requestGeneration !== generation.current) return;
+    setPhase("idle");
+    setCameraActive(false);
     const startedAt = Date.now();
     setBusy(true);
     setMessage("");
@@ -151,21 +157,41 @@ export function WaliEntry({ api }: { api: WaliApi }) {
     } finally {
       if (requestGeneration === generation.current) setBusy(false);
     }
-  });
+  }
 
-  const onScanError = useEffectEvent((text: string) => {
-    setMessage(text);
-    setPhase("idle");
-  });
-
+  const onCameraCode = useEffectEvent((raw: string) => void verifyCode(raw, ++generation.current));
   useEffect(() => {
     if (phase !== "scanning" || !video.current) return;
-    return startStudentCodeScan(video.current, {
-      onReady: () => setMessage("Arahkan QR santri ke dalam bingkai."),
-      onResult: (raw) => void onScanned(raw),
-      onError: onScanError,
+    const attempt = generation.current;
+    const stop = startStudentCodeScan(video.current, {
+      onReady: () => { if (attempt === generation.current) setCameraActive(true); },
+      onResult: raw => { if (attempt === generation.current) onCameraCode(raw); },
+      onError: text => {
+        if (attempt !== generation.current) return;
+        setCameraActive(false);
+        setMessage(text);
+        setPhase("idle");
+      },
     });
+    stopCamera.current = stop;
+    return stop;
   }, [phase]);
+
+  async function fromGallery(file: File) {
+    const attempt = ++generation.current;
+    stopCamera.current();
+    setPhase("idle");
+    setCameraActive(false);
+    setBusy(true);
+    setMessage("Membaca gambar…");
+    try {
+      await verifyCode(await readCodeImage(file), attempt);
+    } catch (error) {
+      if (attempt !== generation.current) return;
+      setMessage(error instanceof Error ? error.message : "Gambar tidak dapat dibaca. Pilih gambar lain.");
+      setBusy(false);
+    }
+  }
 
   // Grant kedaluwarsa atau dicabut: kosongkan data santri dan minta pindai ulang.
   useEffect(() => {
@@ -223,17 +249,6 @@ export function WaliEntry({ api }: { api: WaliApi }) {
     }
   }
 
-  if (phase === "scanning") {
-    return (
-      <section aria-labelledby="wali-title">
-        <h2 id="wali-title">Pindai QR santri</h2>
-        <div aria-hidden="true"><video ref={video} muted playsInline /></div>
-        <p role="status">{message || "Menunggu akses kamera…"}</p>
-        <button className="button" type="button" onClick={() => backToScan("")}>Batal</button>
-      </section>
-    );
-  }
-
   if (grant && (phase === "form" || phase === "saved") && view.status !== "expired") {
     return (
       <section aria-labelledby="wali-title">
@@ -256,7 +271,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
           <button className="button primary" type="submit" disabled={busy || !kategoriId}>Simpan</button>
           <button className="button" type="button" disabled={busy} onClick={() => backToScan("")}>Batal</button>
         </form> : (
-          <button className="button primary" type="button" onClick={() => { backToScan(""); setPhase("scanning"); }}>Pindai QR santri lain</button>
+          <button className="button primary" type="button" onClick={() => backToScan("")}>Pindai QR santri lain</button>
         )}
         <p role="status">{message}</p>
         <WaliCards view={view} onRetry={() => void list.load(grant.grant)} />
@@ -264,11 +279,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
     );
   }
 
-  return (
-    <section aria-labelledby="wali-title">
-      <h2 id="wali-title">Pendataan pakaian santri</h2>
-      <button className="button primary" type="button" disabled={busy} onClick={() => { setMessage(""); setPhase("scanning"); }}>Pindai QR santri</button>
-      {(view.status === "expired" || message) && <p role="alert">{view.status === "expired" ? view.message : message}</p>}
-    </section>
-  );
+  return <WaliScannerView videoRef={video} cameraActive={cameraActive} busy={busy}
+    message={message || (phase === "scanning" && !cameraActive ? "Menunggu izin kamera…" : "")}
+    onFile={fromGallery} onRetry={() => { setMessage(""); setPhase("scanning"); }} />;
 }
