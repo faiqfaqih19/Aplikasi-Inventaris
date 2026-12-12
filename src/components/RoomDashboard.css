@@ -1,0 +1,266 @@
+.room-dashboard {
+  --rd-radius: 15px;
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+.room-dashboard h2,
+.room-dashboard h3,
+.room-dashboard p {
+  margin: 0;
+}
+
+/* Hero navy: ringkasan kiri, progres keseluruhan kanan */
+.room-dashboard__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
+  gap: 28px;
+  align-items: center;
+  padding: 28px 30px;
+  border-radius: var(--rd-radius);
+  color: #fff;
+  background: linear-gradient(81.62deg, #313860 2.25%, #151928 79.87%);
+}
+.room-dashboard__hero-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #cbd5e1;
+}
+.room-dashboard__hero h2 {
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+}
+.room-dashboard__hero > div:first-child > p {
+  margin-top: 8px;
+  max-width: 52ch;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+.room-dashboard__summary {
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.room-dashboard__summary-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.room-dashboard__summary h3 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+.room-dashboard__summary strong {
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 700;
+}
+.room-dashboard__summary p {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Bar progres bersama */
+.room-dashboard progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+.room-dashboard progress::-webkit-progress-bar {
+  background: rgba(255, 255, 255, 0.28);
+}
+.room-dashboard progress::-webkit-progress-value {
+  background: #fff;
+  border-radius: 999px;
+}
+.room-dashboard progress::-moz-progress-bar {
+  background: #fff;
+  border-radius: 999px;
+}
+
+/* Seluruh Kamar */
+.room-dashboard__rooms {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.room-dashboard__heading,
+.room-dashboard__rayon-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.room-dashboard__heading h2 {
+  font-size: 20px;
+  letter-spacing: -0.3px;
+}
+.room-dashboard__heading p {
+  margin-top: 3px;
+  font-size: 13px;
+  color: #4a5568;
+}
+.room-dashboard__badge {
+  flex: none;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #2d3748;
+  background: #e2e8f0;
+}
+.room-dashboard__state {
+  padding: 14px 16px;
+  border-radius: 12px;
+  color: #4a5568;
+  background: #fff;
+}
+.room-dashboard__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  color: #9b1c1c;
+  background: #fff5f5;
+  border: 1px solid #feb2b2;
+}
+.room-dashboard__error button {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  font-weight: 700;
+  color: #fff;
+  background: #9b1c1c;
+}
+
+/* Rayon: warna judul + kartu */
+.room-dashboard__rayon {
+  --rd-color: #334155;
+  display: grid;
+  gap: 12px;
+}
+.room-dashboard__rayon[data-rayon="ASIYAH"] { --rd-color: #4338ca; }     /* nila */
+.room-dashboard__rayon[data-rayon="ASMAA"] { --rd-color: #15803d; }      /* hijau */
+.room-dashboard__rayon[data-rayon="DZATURRIQA"] { --rd-color: #4b5563; } /* abu */
+.room-dashboard__rayon[data-rayon="FATIMAH"] { --rd-color: #86198f; }    /* plum */
+.room-dashboard__rayon[data-rayon="KHADIJAH"] { --rd-color: #92400e; }   /* oker */
+.room-dashboard__rayon[data-rayon="MARYAM"] { --rd-color: #0f766e; }     /* teal */
+.room-dashboard__rayon h3 {
+  font-size: 17px;
+  letter-spacing: 0.4px;
+  color: var(--rd-color);
+}
+.room-dashboard__rayon .room-dashboard__badge {
+  color: #fff;
+  background: var(--rd-color);
+}
+.room-dashboard__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.room-dashboard__room {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--rd-radius);
+  font: inherit;
+  text-align: left;
+  color: #fff;
+  background: var(--rd-color);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.room-dashboard__room:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(15, 23, 42, 0.2);
+}
+.room-dashboard__room:active {
+  transform: translateY(0);
+}
+.room-dashboard__room:focus-visible {
+  outline: 3px solid #1a202c;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+}
+.room-dashboard__room-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.room-dashboard__room-heading > span {
+  flex: 1;
+  min-width: 0;
+}
+.room-dashboard__room-heading strong {
+  display: block;
+  font-size: 16px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.room-dashboard__code {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  opacity: 0.92;
+  overflow-wrap: anywhere;
+}
+.room-dashboard__bed,
+.room-dashboard__chevron {
+  flex: none;
+}
+.room-dashboard__room-count {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .room-dashboard__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 820px) {
+  .room-dashboard__hero { grid-template-columns: minmax(0, 1fr); padding: 22px 20px; gap: 18px; }
+  .room-dashboard__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .room-dashboard { gap: 16px; }
+  .room-dashboard__hero h2 { font-size: 24px; }
+  .room-dashboard__grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .room-dashboard__room { min-height: 96px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-dashboard__room { transition: none; }
+  .room-dashboard__room:hover { transform: none; }
+}
+@media (forced-colors: active) {
+  .room-dashboard__room { border: 1px solid CanvasText; }
+}

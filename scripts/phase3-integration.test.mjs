@@ -58,6 +58,45 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
     assert.equal(m1Dash.body.data.rooms[0].kode, "K01");
   });
 
+  await t.test("room progress counts a student once until the last active item is archived", async () => {
+    const admin = users[0], owner = users[2];
+    const roomStat = async (email) => {
+      const res = await request("GET", "/api/dashboard", email);
+      assert.equal(res.status, 200);
+      return res.body.data.rooms.find(room => room.id === k01.id);
+    };
+    const initial = await roomStat(owner);
+    assert.ok(Number.isInteger(initial.santri_terdata));
+    assert.deepEqual(await roomStat(users[1]), initial);
+    assert.equal(await roomStat(users[3]), undefined);
+    const student = await request("POST", "/api/santri", admin, {
+      kode: `DASH-${Date.now()}`, nama: "Uji Dashboard", kelas: "Uji", kamar_id: k01.id,
+    });
+    assert.equal(student.status, 201);
+    const id = student.body.data.id;
+    try {
+      const check = async (count) => {
+        const stat = await roomStat(owner);
+        assert.equal(stat.total_santri, initial.total_santri + 1);
+        assert.equal(stat.santri_terdata, initial.santri_terdata + count);
+      };
+      await check(0);
+      const ids = [];
+      for (let i = 0; i < 2; i++) {
+        const item = await request("POST", "/api/pakaian", owner, { santri_id: id, kategori_id: category.id });
+        assert.equal(item.status, 201);
+        ids.push(item.body.data.id);
+        await check(1);
+      }
+      for (const [i, item] of ids.entries()) {
+        assert.equal((await request("PATCH", `/api/pakaian/${item}`, owner, { status: "diarsipkan" })).status, 200);
+        await check(i === 0 ? 1 : 0);
+      }
+    } finally {
+      assert.ok((await request("DELETE", `/api/santri/${id}`, admin)).status < 300);
+    }
+  });
+
   await t.test("clothing search respects room scope", async () => {
     const m1Search = await request("GET", "/api/pakaian/search?q=Hijau", "musyrifah01@inventaris.test");
     assert.equal(m1Search.status, 200);

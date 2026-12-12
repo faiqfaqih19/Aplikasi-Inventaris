@@ -8,13 +8,7 @@ import {
   ClothingSearch,
   VerificationQueue,
 } from "./components/PhaseThreeViews";
-import {
-  DashboardView,
-  type AktivitasItem,
-  type DashboardRoomStat,
-  type DashboardTotals,
-  type KamarRowData,
-} from "./components/PurityDashboard";
+import { RoomDashboard } from "./components/PurityDashboard";
 import {
   PurityLayout,
   buildNavSections,
@@ -64,8 +58,8 @@ type Page =
   | "audit"
   | "sinkron";
 type DashboardStats = {
-  totals: DashboardTotals;
-  rooms?: DashboardRoomStat[];
+  totals: { menunggu_verifikasi: number; perlu_perbaikan: number };
+  rooms: (Room & { total_santri: number; santri_terdata: number })[];
 };
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as
@@ -586,94 +580,10 @@ function App() {
     </label>
   );
 
-  const totals: DashboardTotals = dashboardStats?.totals ?? {
-    santri: students.length,
-    belum_dimulai: students.filter((s) => s.status_pendataan === "belum_dimulai").length,
-    diproses: students.filter((s) => s.status_pendataan === "diproses").length,
-    menunggu_verifikasi: students.filter((s) => s.status_pendataan === "menunggu_verifikasi").length,
-    perlu_perbaikan: students.filter((s) => s.status_pendataan === "perlu_perbaikan").length,
-    terverifikasi: students.filter((s) => s.status_pendataan === "terverifikasi").length,
-    pakaian_aktif: 0,
-    foto_siap: 0,
+  const totals = dashboardStats?.totals ?? {
+    menunggu_verifikasi: students.filter(s => s.status_pendataan === "menunggu_verifikasi").length,
+    perlu_perbaikan: students.filter(s => s.status_pendataan === "perlu_perbaikan").length,
   };
-
-  const kamarRows: KamarRowData[] = (
-    dashboardStats?.rooms?.length
-      ? dashboardStats.rooms
-      : rooms.map((r) => {
-          const inRoom = students.filter((s) => s.kamar_id === r.id);
-          return {
-            id: r.id,
-            kode: r.kode,
-            nama: r.nama,
-            total_santri: inRoom.length,
-            terverifikasi: inRoom.filter((s) => s.status_pendataan === "terverifikasi").length,
-            menunggu_verifikasi: inRoom.filter((s) => s.status_pendataan === "menunggu_verifikasi").length,
-            perlu_perbaikan: inRoom.filter((s) => s.status_pendataan === "perlu_perbaikan").length,
-            diproses: inRoom.filter((s) => s.status_pendataan === "diproses").length,
-            belum_dimulai: inRoom.filter((s) => s.status_pendataan === "belum_dimulai").length,
-          };
-        })
-  ).map((r) => {
-    const musyrifahNames = assignments
-      .filter((a) => a.kamar_id === r.id)
-      .map((a) => staff.find((u) => u.user_id === a.user_id)?.nama)
-      .filter((n): n is string => Boolean(n));
-    return {
-      id: r.id,
-      kode: r.kode,
-      nama: r.nama,
-      musyrifah: musyrifahNames,
-      santri: r.total_santri,
-      terverifikasi: r.terverifikasi,
-      fotoGagal: r.perlu_perbaikan,
-    };
-  });
-
-  const aktivitasItems: AktivitasItem[] = [
-    ...students
-      .filter((s) => s.status_pendataan === "terverifikasi")
-      .slice(0, 2)
-      .map((s) => ({
-        jenis: "verifikasi" as const,
-        judul: `${s.nama} (${s.kode}) terverifikasi`,
-        waktu: roomName(s.kamar_id),
-      })),
-    ...students
-      .filter((s) => s.status_pendataan === "perlu_perbaikan")
-      .slice(0, 2)
-      .map((s) => ({
-        jenis: "perbaikan" as const,
-        judul: `${s.nama} (${s.kode}) perlu perbaikan`,
-        waktu: roomName(s.kamar_id),
-      })),
-    ...students
-      .filter((s) => s.status_pendataan === "menunggu_verifikasi")
-      .slice(0, 2)
-      .map((s) => ({
-        jenis: "ajukan" as const,
-        judul: `${s.nama} (${s.kode}) menunggu verifikasi`,
-        waktu: roomName(s.kamar_id),
-      })),
-    ...(totals.foto_siap > 0
-      ? [
-          {
-            jenis: "foto" as const,
-            judul: `${totals.foto_siap} foto pakaian tersimpan di R2`,
-            waktu: `${totals.pakaian_aktif} pakaian aktif`,
-          },
-        ]
-      : []),
-    ...(totals.santri > 0
-      ? [
-          {
-            jenis: "impor" as const,
-            judul: `${totals.santri} santri terdaftar di ${rooms.length} kamar`,
-            waktu: "Data aktif",
-          },
-        ]
-      : []),
-  ].slice(0, 6);
 
   const navSections = buildNavSections({
     isAdmin,
@@ -735,7 +645,7 @@ function App() {
               </button>
             </div>
           )}
-          {error && !modal && (
+          {error && !modal && page !== "dashboard" && (
             <div className="alert error" role="alert">
               <span>{error}</span>
               <button onClick={() => void load()}>Coba lagi</button>
@@ -747,36 +657,20 @@ function App() {
             </div>
           )}
           {page === "dashboard" && (
-            <DashboardView
-              totals={totals}
-              rooms={kamarRows}
-              aktivitas={aktivitasItems}
-              canVerify={isAdmin || isCoordinator}
-              onOpenSantri={() => {
+            <RoomDashboard
+              rooms={dashboardStats?.rooms ?? null}
+              busy={busy}
+              error={error}
+              onRetry={() => void load()}
+              onOpenRoom={(id) => {
+                setFilterRoom(id);
+                setQuery("");
+                setFilterClass("");
+                setFilterStatus("");
+                setStudentPage(1);
                 setSelectedStudentId(null);
                 setPage("santri");
               }}
-              onOpenRoom={(kamarId) => {
-                setFilterRoom(kamarId);
-                setSelectedStudentId(null);
-                setPage("santri");
-              }}
-              onOpenVerifikasi={() => {
-                setSelectedStudentId(null);
-                setPage("verifikasi");
-              }}
-              onOpenPencarian={() => {
-                setSelectedStudentId(null);
-                setPage("pencarian");
-              }}
-              onOpenSinkron={
-                isAdmin
-                  ? () => {
-                      setSelectedStudentId(null);
-                      setPage("sinkron");
-                    }
-                  : undefined
-              }
             />
           )}
           {page === "database" && (

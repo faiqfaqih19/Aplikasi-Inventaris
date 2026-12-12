@@ -167,6 +167,7 @@ async function handleDashboard(request: Request, path: string[], db: SupabaseCli
       kode: string;
       nama: string;
       total_santri: number;
+      santri_terdata: number;
       terverifikasi: number;
       menunggu_verifikasi: number;
       perlu_perbaikan: number;
@@ -181,6 +182,7 @@ async function handleDashboard(request: Request, path: string[], db: SupabaseCli
       kode: room.kode,
       nama: room.nama,
       total_santri: 0,
+      santri_terdata: 0,
       terverifikasi: 0,
       menunggu_verifikasi: 0,
       perlu_perbaikan: 0,
@@ -189,6 +191,7 @@ async function handleDashboard(request: Request, path: string[], db: SupabaseCli
     });
   }
 
+  const recorded = new Set(pakaianList.filter(p => p.status === "aktif").map(p => p.santri_id));
   for (const s of santriList) {
     if (s.status_pendataan in totals) {
       totals[s.status_pendataan] += 1;
@@ -196,6 +199,7 @@ async function handleDashboard(request: Request, path: string[], db: SupabaseCli
     const roomStats = roomMap.get(s.kamar_id);
     if (roomStats) {
       roomStats.total_santri += 1;
+      if (recorded.has(s.id)) roomStats.santri_terdata += 1;
       if (s.status_pendataan in roomStats) {
         roomStats[s.status_pendataan] += 1;
       }
