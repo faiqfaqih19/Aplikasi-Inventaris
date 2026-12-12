@@ -155,15 +155,7 @@ test("Phase 4 UAT security, server upload validation, CSV export, and post-verif
     const unauth = await fetch(`${workerUrl}/api/export/csv`);
     assert.equal(unauth.status, 401);
 
-    const musyrifahDenied = await fetch(`${workerUrl}/api/export/csv`, {
-      headers: { Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
-    });
-    assert.equal(musyrifahDenied.status, 403);
-
-    const coordinatorDenied = await request("GET", "/api/export/csv", "koordinator@inventaris.test");
-    assert.equal(coordinatorDenied.status, 403);
-
-    for (const email of ["admin@inventaris.test"]) {
+    for (const email of ["admin@inventaris.test", "koordinator@inventaris.test", "musyrifah01@inventaris.test"]) {
       const res = await fetch(`${workerUrl}/api/export/csv`, {
         headers: { Authorization: `Bearer ${tokens.get(email)}` },
       });
@@ -172,6 +164,8 @@ test("Phase 4 UAT security, server upload validation, CSV export, and post-verif
       assert.ok(contentType.toLowerCase().includes("text/csv"));
 
       const csvText = await res.text();
+      assert.ok(csvText.includes(santriK01.kode));
+      assert.equal(csvText.includes(santriK02.kode), email !== "musyrifah01@inventaris.test");
       const lines = csvText.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
       assert.ok(lines.length >= 2, "CSV harus memiliki header dan minimal 1 baris data");
 

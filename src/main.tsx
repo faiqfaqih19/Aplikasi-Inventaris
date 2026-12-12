@@ -207,11 +207,6 @@ function App() {
       }
       setProfile(me);
       if (me.role === "wali") return;
-      if (me.role === "koordinator") {
-        const summary = await api<DashboardStats>("/api/dashboard");
-        if (generation.current === requestGeneration) setDashboardStats(summary);
-        return;
-      }
       const [r, s, c, d] = await Promise.all([
         api<Room[]>("/api/kamar"),
         api<Student[]>("/api/santri"),
@@ -241,7 +236,7 @@ function App() {
           setPage("santri");
           // Dari QR dengan &foto=1 langsung buka form foto untuk santri ini.
           // ponytail: hanya dibaca sekali per muat halaman; tidak menyimpan ke URL.
-          if (new URLSearchParams(window.location.search).get("foto") === "1") {
+          if ((me.role === "musyrifah" || me.role === "admin") && new URLSearchParams(window.location.search).get("foto") === "1") {
             setQuickPhotoOpen(true);
           }
         } else {
@@ -307,7 +302,7 @@ function App() {
     if (session) void load();
   }, [session, load]);
   useEffect(() => {
-    if (!session || !profile || profile.role === "wali" || profile.role === "koordinator") return;
+    if (!session || !profile || profile.role === "wali") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -533,14 +528,11 @@ function App() {
       </main>
     );
 
-  if (profile.role === "wali" || profile.role === "koordinator") return (
+  if (profile.role === "wali") return (
     <main className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <header className="flex items-center justify-between gap-3"><h1 className="text-xl font-bold">{roleLabel(profile.role)}</h1>
         <button className="button" onClick={signOut}>Keluar</button></header>
-      {profile.role === "wali" ? <WaliEntry api={api} /> : <>
-        <button className="button" disabled={busy} onClick={() => void load()}>Perbarui progres</button>
-        <RoomDashboard rooms={dashboardStats?.rooms ?? null} busy={busy} error={error} onRetry={() => void load()} />
-      </>}
+      <WaliEntry api={api} />
     </main>
   );
 
@@ -549,9 +541,7 @@ function App() {
     { id: "database", label: "Pusat Data & Matriks", group: "UTAMA" },
     { id: "santri", label: "Data santri", group: "UTAMA" },
     { id: "pencarian", label: "Cari pakaian", group: "UTAMA" },
-    ...(isAdmin || isCoordinator
-      ? [{ id: "verifikasi" as Page, label: "Verifikasi", group: "UTAMA" }]
-      : []),
+    { id: "verifikasi", label: "Verifikasi", group: "UTAMA" },
     ...(isAdmin
       ? [
           { id: "kamar" as Page, label: "Data kamar", group: "PENGELOLAAN" },
@@ -644,7 +634,7 @@ function App() {
         onRefresh={() => void load()}
         onOpenAttention={() => {
           setSelectedStudentId(null);
-          setPage(isAdmin || isCoordinator ? "verifikasi" : "santri");
+          setPage("verifikasi");
         }}
         onLogout={signOut}
       >
@@ -710,7 +700,7 @@ function App() {
               roomName={roomName(students.find((s) => s.id === selectedStudentId)!.kamar_id)}
               categories={categories}
               canRecord={profile.role === "admin" || profile.role === "musyrifah"}
-              canVerify={isAdmin}
+              canVerify={isAdmin || isCoordinator}
               canIssueWaliQr={isAdmin}
               token={session?.access_token}
               api={api}
@@ -779,16 +769,14 @@ function App() {
                   <option value={50}>50 per halaman</option>
                   <option value={0}>Semua santri</option>
                 </select>
-                {(isAdmin || isCoordinator) && (
-                  <button
-                    type="button"
-                    className="button secondary"
-                    disabled={exportingCsv}
-                    onClick={() => void handleExportCsv()}
-                  >
-                    ↓ <span>{exportingCsv ? "Mengekspor…" : "Ekspor CSV"}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={exportingCsv}
+                  onClick={() => void handleExportCsv()}
+                >
+                  ↓ <span>{exportingCsv ? "Mengekspor…" : "Ekspor CSV"}</span>
+                </button>
                 {isAdmin && (
                   <button
                     className="button secondary"
@@ -954,8 +942,9 @@ function App() {
               }}
             />
           )}
-          {page === "verifikasi" && (isAdmin || isCoordinator) && (
+          {page === "verifikasi" && (
             <VerificationQueue
+              canVerify={isAdmin || isCoordinator}
               students={students}
               rooms={rooms}
               api={api}
@@ -1564,7 +1553,7 @@ function App() {
           </section>
         </div>
       )}
-      {quickPhotoOpen && (
+      {quickPhotoOpen && (isAdmin || profile.role === "musyrifah") && (
         <div
           className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-ink/50 p-3 pb-24 backdrop-blur-[2px] sm:p-6"
           role="dialog"

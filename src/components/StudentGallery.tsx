@@ -613,7 +613,7 @@ export function StudentGallery({
                           }`
                         : "Tanpa foto"}
                     </span>
-                    {(canRecord || latestPhoto) && (
+                    {canRecord && (
                       <div className="clothing-actions">
                         {canRecord && (
                           <>

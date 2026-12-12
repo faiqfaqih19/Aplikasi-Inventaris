@@ -37,11 +37,20 @@ function optional(value: unknown, max: number, label: string): string | null {
   return text || null;
 }
 
+function parseGrant(grant: unknown): string {
+  if (typeof grant !== "string" || !grantPattern.test(grant)) throw new HttpError(400, "Pindai ulang QR santri untuk melanjutkan.");
+  return grant;
+}
+
+export function parseListBody(body: Record<string, unknown>): string {
+  onlyKeys(body, ["grant"]);
+  return parseGrant(body.grant);
+}
+
 export function parseInputBody(body: Record<string, unknown>) {
   onlyKeys(body, ["grant", "request_id", "kategori_id", "warna", "motif", "ciri_khusus"]);
-  if (typeof body.grant !== "string" || !grantPattern.test(body.grant)) throw new HttpError(400, "Pindai ulang QR santri untuk melanjutkan.");
   return {
-    grant: body.grant,
+    grant: parseGrant(body.grant),
     request_id: fieldUuid(body.request_id),
     kategori_id: fieldUuid(body.kategori_id),
     warna: optional(body.warna, 80, "Warna"),
@@ -76,7 +85,7 @@ async function limit(db: ReturnType<typeof createServiceDb>, key: string, max: n
 }
 
 export async function phaseWali(request: Request, pathname: string, env: PhaseOneEnv): Promise<Response | null> {
-  if (pathname !== "/api/wali/scan" && pathname !== "/api/wali/input" && pathname !== "/api/admin/wali-qr") return null;
+  if (pathname !== "/api/wali/scan" && pathname !== "/api/wali/input" && pathname !== "/api/wali/pakaian" && pathname !== "/api/admin/wali-qr") return null;
   try {
     const { profile } = await authorize(request, env);
     if (pathname === "/api/admin/wali-qr") {
@@ -110,7 +119,18 @@ export async function phaseWali(request: Request, pathname: string, env: PhaseOn
         p_ttl_seconds: grantTtlSeconds,
       });
       dbError(error);
-      return respond({ ...(data as object), grant });
+      return respond({ ...(data as object), grant, expires_in: grantTtlSeconds });
+    }
+
+    if (pathname === "/api/wali/pakaian") {
+      const grant = parseListBody(body);
+      await limit(db, `list:${profile.user_id}`, 60);
+      const { data, error } = await db.rpc("wali_list_pakaian", {
+        p_wali_id: profile.user_id,
+        p_grant_hash: await hashWaliToken(grant),
+      });
+      dbError(error);
+      return respond(data);
     }
 
     const input = parseInputBody(body);

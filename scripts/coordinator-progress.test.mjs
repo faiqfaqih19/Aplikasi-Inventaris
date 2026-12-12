@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Koordinator hanya melihat progres agregat per kamar. Diuji lewat Worker dan PostgREST lokal.
+// Dashboard koordinator tetap agregat; akses review diuji lewat Worker dan PostgREST lokal.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -70,11 +70,12 @@ test("koordinator dashboard hanya berisi agregat kamar", async (t) => {
     assert.equal(/"(nama_santri|foto_path|storage_path|kode_santri|santri_id)"/.test(serialized), false);
   });
 
-  await t.test("koordinator tidak bisa baca santri, pakaian, foto, verifikasi lewat PostgREST", async () => {
-    for (const table of ["santri", "pakaian", "foto_pakaian", "verifikasi"]) {
-      const { data, error } = await clients.koor.from(table).select("id").limit(5);
-      assert.ok(!error || error.code === "42501", `${table} harus ditolak, bukan ${error?.code}`);
-      assert.equal((data ?? []).length, 0, `${table} harus kosong untuk koordinator`);
+  await t.test("koordinator membaca santri, pakaian, foto, verifikasi semua kamar lewat PostgREST", async () => {
+    for (const table of ["kamar", "santri", "pakaian", "foto_pakaian", "verifikasi"]) {
+      const admin = await clients.admin.from(table).select("id", { count: "exact", head: true });
+      const koor = await clients.koor.from(table).select("id", { count: "exact", head: true });
+      assert.ifError(koor.error);
+      assert.equal(koor.count, admin.count, `${table}: koordinator harus melihat semua baris`);
     }
   });
 
@@ -92,18 +93,23 @@ test("koordinator dashboard hanya berisi agregat kamar", async (t) => {
     });
     assert.ok(ins, "insert verifikasi harus ditolak");
 
-    const verify = await clients.koor.rpc("verify_santri", { p_santri_id: target.id, p_status: "disetujui", p_catatan: null });
-    assert.equal(verify.error?.code, "42501", "verify_santri harus 42501");
+    const verify = await clients.koor.rpc("verify_santri", { p_santri_id: target.id, p_status: "bukan-status", p_catatan: null });
+    assert.equal(verify.error?.code, "22023", "koordinator lolos gerbang peran RPC verifikasi dan ditolak validasi status");
+    const musyrifahVerify = await clients.m1.rpc("verify_santri", { p_santri_id: target.id, p_status: "bukan-status", p_catatan: null });
+    assert.equal(musyrifahVerify.error?.code, "42501", "musyrifah tidak boleh memverifikasi");
 
     const submit = await clients.koor.rpc("submit_santri_verification", { p_santri_id: target.id });
     assert.equal(submit.error?.code, "42501", "submit_santri_verification harus 42501");
   });
 
-  await t.test("worker menolak koordinator di rute sensitif", async () => {
-    const audit = await worker("GET", "/api/audit", "koor");
-    assert.equal(audit.status, 403);
-    const verifikasi = await worker("GET", "/api/verifikasi", "koor");
-    assert.notEqual(verifikasi.status, 200);
+  await t.test("worker menolak koordinator di rute admin dan tulis, mengizinkan review", async () => {
+    for (const route of ["/api/audit", "/api/staff", "/api/penugasan", "/api/sync-jobs"]) {
+      assert.equal((await worker("GET", route, "koor")).status, 403, route);
+    }
+    for (const route of ["/api/verifikasi", "/api/santri", "/api/kamar", "/api/pakaian", "/api/kategori"]) {
+      assert.equal((await worker("GET", route, "koor")).status, 200, route);
+    }
+    assert.equal((await worker("POST", "/api/kategori", "koor", { nama: "X" })).status, 403);
   });
 });
 

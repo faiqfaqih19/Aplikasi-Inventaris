@@ -378,9 +378,10 @@ async function handleUploads(
   return fail(405, "Metode tidak tersedia.");
 }
 
-async function handlePhotoRead(request: Request, path: string[], env: PhaseOneEnv, db: SupabaseClient) {
+async function handlePhotoRead(request: Request, path: string[], env: PhaseOneEnv, db: SupabaseClient, profile: Profile) {
   if (request.method === "DELETE") {
     if (path.length !== 2) return fail(404, "Rute tidak ditemukan.");
+    requireRecorder(profile);
     const fotoId = fieldUuid(path[1]);
     const { data: foto, error: fotoError } = await db
       .from("foto_pakaian")
@@ -454,7 +455,7 @@ export async function phaseTwo(request: Request, pathname: string, env: PhaseOne
     const { db, profile } = await authorize(request, env);
     if (name === "pakaian") return await handleClothing(request, path, env, db, profile);
     if (name === "uploads") return await handleUploads(request, path, env, db, profile);
-    if (name === "foto") return await handlePhotoRead(request, path, env, db);
+    if (name === "foto") return await handlePhotoRead(request, path, env, db, profile);
     return fail(404, "Rute tidak ditemukan.");
   } catch (error) {
     if (error instanceof HttpError) return fail(error.status, error.message);

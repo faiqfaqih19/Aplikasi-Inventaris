@@ -151,17 +151,17 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     assert.equal(good.body.data.checksum, sha);
   });
 
-  await t.test("private photo read is allowed for Kamar 01, denied for Kamar 02 and Koordinator", async () => {
+  await t.test("private photo read is allowed for Kamar 01 and Koordinator, denied for Kamar 02", async () => {
     const okMusyrifah = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
       headers: { Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
     });
     assert.equal(okMusyrifah.status, 200);
     assert.equal(okMusyrifah.headers.get("content-type"), "image/webp");
 
-    const deniedCoord = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
+    const okCoordinator = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
       headers: { Authorization: `Bearer ${tokens.get("koordinator@inventaris.test")}` },
     });
-    assert.equal(deniedCoord.status, 403);
+    assert.equal(okCoordinator.status, 200);
 
     const deniedOtherRoom = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
       headers: { Authorization: `Bearer ${tokens.get("musyrifah02@inventaris.test")}` },

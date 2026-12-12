@@ -166,12 +166,14 @@ export function VerificationQueue({
   api,
   onOpenStudent,
   onRefresh,
+  canVerify = false,
 }: {
   students: StudentSummary[];
   rooms: RoomSummary[];
   api: ApiFn;
   onOpenStudent: (id: string) => void;
   onRefresh: () => Promise<void>;
+  canVerify?: boolean;
 }) {
   const [activeTab, setActiveTab] = useState<
     "menunggu_verifikasi" | "perlu_perbaikan" | "terverifikasi"
@@ -412,7 +414,7 @@ export function VerificationQueue({
                         >
                           Buka galeri
                         </button>
-                        {s.status_pendataan !== "terverifikasi" && (
+                        {canVerify && s.status_pendataan !== "terverifikasi" && (
                           <button
                             type="button"
                             className="text-button"
@@ -421,7 +423,7 @@ export function VerificationQueue({
                             Setujui
                           </button>
                         )}
-                        {s.status_pendataan !== "perlu_perbaikan" && (
+                        {canVerify && s.status_pendataan !== "perlu_perbaikan" && (
                           <button
                             type="button"
                             className="text-button danger-text"

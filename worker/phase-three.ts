@@ -92,8 +92,8 @@ function requireSubmitter(profile: Profile) {
 }
 
 function requireVerifier(profile: Profile) {
-  if (profile.role !== "admin") {
-    throw new HttpError(403, "Hanya admin yang dapat memverifikasi santri.");
+  if (profile.role !== "admin" && profile.role !== "koordinator") {
+    throw new HttpError(403, "Hanya admin atau koordinator yang dapat memverifikasi santri.");
   }
 }
 

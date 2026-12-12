@@ -41,8 +41,8 @@ type PakaianExportRow = {
 };
 
 function requireExporter(profile: Profile) {
-  if (profile.role !== "admin" && profile.role !== "koordinator") {
-    throw new HttpError(403, "Ekspor CSV hanya tersedia untuk admin atau koordinator.");
+  if (profile.role === "wali") {
+    throw new HttpError(403, "Ekspor CSV hanya tersedia untuk staf.");
   }
 }
 

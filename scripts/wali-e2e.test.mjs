@@ -88,6 +88,10 @@ test("wali -> pindai -> input teks -> foto musyrifah menempel otomatis", async (
       assert.equal(JSON.stringify(scan.body).includes(created.santri), false, "ID santri tidak boleh bocor ke wali");
     });
 
+    const listCards = () => call("POST", "/api/wali/pakaian", waliEmail, { grant });
+    const empty = await listCards();
+    assert.equal(empty.status, 200);
+    assert.deepEqual(empty.body.data.groups, []);
     const requestId = crypto.randomUUID();
     await t.test("input teks tanpa foto; retry request_id sama tidak menggandakan", async () => {
       const body = { grant, request_id: requestId, kategori_id: category.id, warna: "Biru", ciri_khusus: "Ada bordir nama" };
@@ -98,6 +102,10 @@ test("wali -> pindai -> input teks -> foto musyrifah menempel otomatis", async (
       assert.equal(retry.body.data.id, first.body.data.id);
       assert.equal((await call("POST", "/api/wali/input", waliEmail, { ...body, santri_id: created.santri, request_id: crypto.randomUUID() })).status, 400, "santri_id dari klien ditolak");
       created.pakaian.push(first.body.data.id);
+      const refreshed = await listCards();
+      assert.equal(refreshed.status, 200);
+      assert.equal(refreshed.body.data.groups[0].nama, category.nama);
+      assert.equal(refreshed.body.data.groups[0].items[0].warna, "Biru");
     });
 
     await t.test("entri wali bertanda sumber wali dan belum punya foto", async () => {
@@ -145,6 +153,7 @@ test("wali -> pindai -> input teks -> foto musyrifah menempel otomatis", async (
       assert.ok((await call("POST", "/api/wali/scan", waliEmail, { qr })).status >= 400);
       const late = await call("POST", "/api/wali/input", waliEmail, { grant, request_id: crypto.randomUUID(), kategori_id: category.id, warna: "Hijau" });
       assert.ok(late.status >= 400, "grant lama harus gagal setelah QR dicabut");
+      assert.equal((await listCards()).status, 403);
     });
   } finally {
     if (created.santri) await call("DELETE", `/api/santri/${created.santri}`, "admin@inventaris.test");

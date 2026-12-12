@@ -218,9 +218,17 @@ function requireAdmin(profile: Profile) {
 export function canUseRoute(role: Role, method: string, path: string): boolean {
   if (role === "admin") return true;
   if (path === "/api/session" && method === "GET") return true;
-  if (role === "wali") return method === "POST" && (path === "/api/wali/scan" || path === "/api/wali/input");
-  if (role === "koordinator") return method === "GET" && path === "/api/dashboard";
-  return role === "musyrifah" && !path.startsWith("/api/admin/") && !path.startsWith("/api/wali/");
+  if (role === "wali") return method === "POST" && (path === "/api/wali/scan" || path === "/api/wali/input" || path === "/api/wali/pakaian");
+  const verify = /^\/api\/santri\/[^/]+\/verify$/.test(path);
+  if (role === "koordinator") {
+    if (method === "POST") return verify;
+    return method === "GET" && (
+      /^\/api\/(dashboard|verifikasi|export\/csv|database\/(overview|export))$/.test(path) ||
+      /^\/api\/(santri|kamar|kategori|pakaian)(?:\/[^/]+)?$/.test(path) ||
+      /^\/api\/(foto\/[^/]+\/file|database\/santri\/[^/]+\/detail)$/.test(path)
+    );
+  }
+  return role === "musyrifah" && !verify && !path.startsWith("/api/admin/") && !path.startsWith("/api/wali/");
 }
 
 export async function authorize(request: Request, env: PhaseOneEnv) {

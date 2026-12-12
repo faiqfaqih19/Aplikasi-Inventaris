@@ -12,7 +12,6 @@ const { password } = JSON.parse(await readFile(path.join(root, ".local", "demo-c
 assert.ok(["127.0.0.1", "localhost"].includes(new URL(env.SUPABASE_URL).hostname), "hanya loopback");
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const service = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, opts);
-const tables = ["santri", "kamar", "pakaian", "foto_pakaian", "verifikasi", "penugasan_kamar", "profiles", "audit_log", "sync_jobs", "kategori_pakaian", "clothing_match_staging", "wali_qr_credentials", "wali_grants", "wali_rate_limits"];
 
 async function asRole(email) {
   const c = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, opts);
@@ -27,10 +26,46 @@ test("wali dan koordinator tidak menembus data lewat Supabase langsung", async (
   assert.ifError(made.error);
   try {
     const clients = { wali: await asRole(email), koordinator: await asRole("koordinator@inventaris.test") };
-    const strict = { santri: 1, kamar: 1, pakaian: 1, foto_pakaian: 1, verifikasi: 1, penugasan_kamar: 1, audit_log: 1, sync_jobs: 1, clothing_match_staging: 1, wali_qr_credentials: 1, wali_grants: 1, wali_rate_limits: 1 };
+    const adminTables = ["penugasan_kamar", "audit_log", "sync_jobs", "clothing_match_staging", "wali_qr_credentials", "wali_grants", "wali_rate_limits"];
+    const reviewTables = ["kamar", "santri", "pakaian", "foto_pakaian", "verifikasi"];
+    const strict = { wali: [...reviewTables, ...adminTables], koordinator: adminTables };
+    await t.test("koordinator membaca review semua kamar tetapi tidak membaca profil staf lain", async () => {
+      for (const table of reviewTables) {
+        const expected = (await service.from(table).select("id", { count: "exact", head: true })).count;
+        const { count, error } = await clients.koordinator.from(table).select("id", { count: "exact", head: true });
+        assert.ifError(error);
+        assert.equal(count, expected, `koordinator harus membaca semua baris ${table}`);
+      }
+      const { data } = await clients.koordinator.from("profiles").select("user_id");
+      assert.equal(data.length, 1, "koordinator hanya membaca profil sendiri");
+    });
+    await t.test("koordinator tidak dapat mengubah inventaris atau log secara langsung", async () => {
+      const read = async (table, cols = "id") => (await service.from(table).select(cols).limit(1).single()).data;
+      const [student, clothing, photo, room, category] = await Promise.all([read("santri"), read("pakaian"), read("foto_pakaian"), read("kamar"), read("kategori_pakaian")]);
+      const mutations = [
+        clients.koordinator.from("pakaian").update({ warna: "ubah" }).eq("id", clothing.id).select("id"),
+        clients.koordinator.from("pakaian").insert({ santri_id: student.id, kategori_id: category.id }).select("id"),
+        clients.koordinator.from("pakaian").delete().eq("id", clothing.id).select("id"),
+        clients.koordinator.from("foto_pakaian").update({ status_upload: "failed" }).eq("id", photo.id).select("id"),
+        clients.koordinator.from("foto_pakaian").delete().eq("id", photo.id).select("id"),
+        clients.koordinator.from("santri").update({ status_pendataan: "terverifikasi" }).eq("id", student.id).select("id"),
+        clients.koordinator.from("santri").delete().eq("id", student.id).select("id"),
+        clients.koordinator.from("kamar").delete().eq("id", room.id).select("id"),
+        clients.koordinator.from("kategori_pakaian").update({ nama: "ubah" }).eq("id", category.id).select("id"),
+        clients.koordinator.from("verifikasi").insert({ santri_id: student.id, verifier_id: null, status: "disetujui" }).select("id"),
+        clients.koordinator.from("verifikasi").update({ catatan: "ubah" }).eq("santri_id", student.id).select("id"),
+        clients.koordinator.from("audit_log").insert({ aksi: "insert", entity_type: "x", entity_id: "x" }).select("id"),
+      ];
+      for (const attempt of mutations) {
+        const { error, data } = await attempt;
+        assert.ok(error || !data?.length, "mutasi langsung koordinator tidak boleh berhasil");
+      }
+      assert.equal((await service.from("pakaian").select("id").eq("id", clothing.id).single()).data.id, clothing.id);
+      assert.notEqual((await service.from("santri").select("nama").eq("id", student.id).single()).data.nama, "ubah");
+    });
     for (const [role, client] of Object.entries(clients)) {
       await t.test(`${role}: tabel sensitif tidak terbaca`, async () => {
-        for (const table of Object.keys(strict)) {
+        for (const table of strict[role]) {
           const { data, error } = await client.from(table).select("*").limit(1);
           assert.ok(error || (data ?? []).length === 0, `${role} membaca ${table}`);
         }
@@ -41,6 +76,7 @@ test("wali dan koordinator tidak menembus data lewat Supabase langsung", async (
           client.from("santri").insert({ kode: `X-${Date.now()}`, nama: "x", kelas: "x", kamar_id: kamar }),
           client.from("kamar").update({ nama: "diretas" }).eq("id", kamar),
           client.from("pakaian").insert({ santri_id: kamar, kategori_id: kamar }),
+          client.from("kategori_pakaian").insert({ nama: `X-${Date.now()}` }),
           client.from("verifikasi").insert({ santri_id: kamar, status: "disetujui" }),
           client.from("profiles").update({ role: "admin" }).neq("user_id", "00000000-0000-0000-0000-000000000000"),
         ];
@@ -52,8 +88,9 @@ test("wali dan koordinator tidak menembus data lewat Supabase langsung", async (
       });
     }
     await t.test("RPC sensitif tidak bisa dipanggil wali atau koordinator", async () => {
+      const { error: waliVerify } = await clients.wali.rpc("verify_santri", { p_santri_id: "00000000-0000-4000-8000-000000000001", p_status: "disetujui" });
+      assert.equal(waliVerify?.code, "42501");
       const calls = [
-        ["verify_santri", { p_santri_id: "00000000-0000-4000-8000-000000000001", p_status: "disetujui", p_catatan: null }],
         ["submit_santri_verification", { p_santri_id: "00000000-0000-4000-8000-000000000001" }],
         ["clothing_match_stage", { p_santri_id: "00000000-0000-4000-8000-000000000001", p_r2_key: "x", p_size_bytes: 1, p_checksum: "0".repeat(64), p_warna_ai: null }],
         ["wali_issue_qr", { p_actor_id: "00000000-0000-4000-8000-000000000001", p_santri_id: "00000000-0000-4000-8000-000000000001", p_token_hash: "0".repeat(64) }],

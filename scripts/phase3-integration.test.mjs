@@ -130,17 +130,12 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
     });
     assert.equal(musyrifahVerify.status, 403);
 
-    const koordinatorVerify = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
-      status: "disetujui",
-    });
-    assert.equal(koordinatorVerify.status, 403);
-
-    const rejectWithoutNote = await request("POST", `/api/santri/${santriK01.id}/verify`, "admin@inventaris.test", {
+    const rejectWithoutNote = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
       status: "perlu_perbaikan",
     });
     assert.equal(rejectWithoutNote.status, 400);
 
-    const rejectWithNote = await request("POST", `/api/santri/${santriK01.id}/verify`, "admin@inventaris.test", {
+    const rejectWithNote = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
       status: "perlu_perbaikan",
       catatan: "Tambahkan foto tampak belakang",
     });
@@ -151,7 +146,7 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
     assert.equal(resubmit.status, 200);
     assert.equal(resubmit.body.data.status_pendataan, "menunggu_verifikasi");
 
-    const approve = await request("POST", `/api/santri/${santriK01.id}/verify`, "admin@inventaris.test", {
+    const approve = await request("POST", `/api/santri/${santriK01.id}/verify`, "koordinator@inventaris.test", {
       status: "disetujui",
       catatan: "Sudah lengkap",
     });

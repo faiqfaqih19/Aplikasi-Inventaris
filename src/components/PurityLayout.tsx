@@ -203,11 +203,10 @@ function SidebarContent({
 
 export function buildNavSections({
   isAdmin,
-  isCoordinator,
   pendingVerifyCount,
 }: {
   isAdmin: boolean;
-  isCoordinator: boolean;
+  isCoordinator?: boolean;
   pendingVerifyCount: number;
 }): NavSectionDef[] {
   const mainItems: NavItemDef[] = [
@@ -217,14 +216,7 @@ export function buildNavSections({
     { key: "pencarian", label: "Cari Pakaian", icon: Shirt },
   ];
 
-  if (isAdmin || isCoordinator) {
-    mainItems.push({
-      key: "verifikasi",
-      label: "Verifikasi",
-      icon: BadgeCheck,
-      badge: pendingVerifyCount,
-    });
-  }
+  mainItems.push({ key: "verifikasi", label: "Verifikasi", icon: BadgeCheck, badge: pendingVerifyCount });
 
   const sections: NavSectionDef[] = [{ items: mainItems }];
 

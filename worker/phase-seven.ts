@@ -83,7 +83,7 @@ const categoryCounts = (clothes: Clothing[]) => {
 };
 
 function inventoryAccess(profile: Profile): InventoryRole {
-  if (profile.role !== "admin" && profile.role !== "musyrifah") throw new HttpError(403, "Akses rincian inventaris ditolak.");
+  if (profile.role !== "admin" && profile.role !== "musyrifah" && profile.role !== "koordinator") throw new HttpError(403, "Akses rincian inventaris ditolak.");
   return profile.role;
 }
 

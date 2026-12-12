@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { startStudentCodeScan } from "./StudentCodeScanner";
 
 export type WaliApi = <T>(path: string, options?: RequestInit) => Promise<T>;
@@ -6,13 +6,92 @@ export type WaliApi = <T>(path: string, options?: RequestInit) => Promise<T>;
 export type WaliKategori = { id: string; nama: string; batas_jumlah: number | null; terisi: number };
 export type WaliGrant = {
   grant: string;
+  expires_in: number;
   santri: { nama: string; kelas: string };
   kategori: WaliKategori[];
 };
 
+export type WaliItem = { warna: string | null; motif: string | null; ciri_khusus: string | null; status: "aktif" | "diarsipkan" };
+export type WaliGroup = { kategori_id: string; nama: string; items: WaliItem[] };
+export type WaliListView = { status: "idle" | "loading" | "ready" | "error" | "expired"; groups: WaliGroup[]; message: string };
+
 type Phase = "idle" | "scanning" | "form" | "saved";
 
 const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+const rescan = "Pindai ulang QR santri untuk melanjutkan.";
+// ponytail: periksa pencabutan tiap 30 dtk saat terlihat, tanpa kanal push.
+const recheckMs = 30_000;
+const idleView: WaliListView = { status: "idle", groups: [], message: "" };
+
+// Satu daftar per grant. clear() (ganti santri/keluar) membatalkan jawaban yang masih di jalan.
+export function createWaliList(api: (path: string, init: RequestInit) => Promise<unknown>) {
+  let view = idleView;
+  let seq = 0;
+  const listeners = new Set<() => void>();
+  const set = (next: WaliListView) => { view = next; listeners.forEach((fn) => fn()); };
+  return {
+    get: () => view,
+    subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    clear() { seq += 1; if (view !== idleView) set(idleView); },
+    async load(grant: string) {
+      const mine = ++seq;
+      set({ ...view, status: "loading", message: "" });
+      try {
+        const result = await api("/api/wali/pakaian", json({ grant })) as { groups: WaliGroup[] };
+        if (mine === seq) set({ status: "ready", groups: result.groups, message: "" });
+      } catch (error) {
+        if (mine !== seq) return;
+        const message = error instanceof Error ? error.message : "Daftar pakaian belum dapat dimuat.";
+        set(message === rescan ? { status: "expired", groups: [], message } : { status: "error", groups: view.groups, message });
+      }
+    },
+  };
+}
+
+function ItemRow({ item }: { item: WaliItem }) {
+  const archived = item.status === "diarsipkan";
+  const rows: [string, string | null][] = [["Warna", item.warna], ["Motif", item.motif], ["Ciri khusus", item.ciri_khusus]];
+  return (
+    <li className={`rounded-lg border border-line p-3 text-sm ${archived ? "bg-slate-50 text-slate-700" : ""}`}>
+      <span className={`mb-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${archived ? "bg-slate-200" : "bg-emerald-100 text-emerald-800"}`}>
+        {archived ? "Diarsipkan" : "Aktif"}
+      </span>
+      <dl className="space-y-0.5">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex gap-2"><dt className="shrink-0 font-medium">{label}</dt><dd className="min-w-0 break-words">{value || "-"}</dd></div>
+        ))}
+      </dl>
+    </li>
+  );
+}
+
+export function WaliCards({ view, onRetry }: { view: WaliListView; onRetry: () => void }) {
+  if (view.status === "idle" || view.status === "expired") return null;
+  const hasGroups = view.groups.length > 0;
+  return (
+    <section aria-labelledby="wali-list-title" className="mt-6 space-y-3">
+      <h3 id="wali-list-title" className="text-base font-semibold">Pakaian tercatat</h3>
+      {view.status === "loading" && <p role="status">Memuat pakaian…</p>}
+      {view.status === "error" && (
+        <div role="alert" className="space-y-2">
+          <p>{view.message}</p>
+          <button className="button" type="button" onClick={onRetry}>Coba lagi</button>
+        </div>
+      )}
+      {view.status === "ready" && !hasGroups && <p>Belum ada pakaian tercatat.</p>}
+      {hasGroups && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {view.groups.map((group) => (
+            <article key={group.kategori_id} className="min-w-0 rounded-xl border border-line p-3">
+              <h4 className="mb-2 font-semibold">{group.nama}</h4>
+              <ul className="space-y-2">{group.items.map((item, index) => <ItemRow key={index} item={item} />)}</ul>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export function WaliEntry({ api }: { api: WaliApi }) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -26,22 +105,51 @@ export function WaliEntry({ api }: { api: WaliApi }) {
   // Satu request_id per formulir: retry memakai id sama agar server tidak mencatat ganda.
   const requestId = useRef<string>("");
   const video = useRef<HTMLVideoElement>(null);
+  const deadline = useRef(0);
+  const generation = useRef(0);
+  const latestApi = useRef(api);
+  latestApi.current = api;
+  const [list] = useState(() => createWaliList((path, init) => latestApi.current(path, init)));
+  const view = useSyncExternalStore(list.subscribe, list.get, list.get);
+
+  // Hapus semua data santri dan kembali ke pindai.
+  const backToScan = (text: string) => {
+    generation.current += 1;
+    list.clear();
+    setGrant(null);
+    setBusy(false);
+    setKategoriId("");
+    setWarna("");
+    setMotif("");
+    setCiriKhusus("");
+    setMessage(text);
+    setPhase("idle");
+  };
 
   const onScanned = useEffectEvent(async (qr: string) => {
+    const requestGeneration = generation.current;
+    const startedAt = Date.now();
     setBusy(true);
     setMessage("");
     try {
       const result = await api<WaliGrant>("/api/wali/scan", json({ qr }));
+      if (requestGeneration !== generation.current) return;
+      deadline.current = startedAt + result.expires_in * 1000;
+      if (!Number.isFinite(deadline.current) || Date.now() >= deadline.current) {
+        backToScan(rescan);
+        return;
+      }
       const open = result.kategori.find((k) => k.batas_jumlah === null || k.terisi < k.batas_jumlah);
+      list.clear();
       setGrant(result);
       setKategoriId(open?.id ?? "");
       requestId.current = crypto.randomUUID();
       setPhase("form");
+      void list.load(result.grant);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "QR tidak dapat diproses.");
-      setPhase("idle");
+      if (requestGeneration === generation.current) backToScan(error instanceof Error ? error.message : "QR tidak dapat diproses.");
     } finally {
-      setBusy(false);
+      if (requestGeneration === generation.current) setBusy(false);
     }
   });
 
@@ -59,19 +167,34 @@ export function WaliEntry({ api }: { api: WaliApi }) {
     });
   }, [phase]);
 
-  function reset() {
-    setGrant(null);
-    setKategoriId("");
-    setWarna("");
-    setMotif("");
-    setCiriKhusus("");
-    setMessage("");
-    setPhase("idle");
-  }
+  // Grant kedaluwarsa atau dicabut: kosongkan data santri dan minta pindai ulang.
+  useEffect(() => {
+    if (view.status === "expired") backToScan(view.message);
+  }, [view.status]);
+
+  useEffect(() => {
+    if (!grant) return;
+    const check = () => {
+      if (Date.now() >= deadline.current) backToScan(rescan);
+      else if (!document.hidden && list.get().status !== "loading") void list.load(grant.grant);
+    };
+    const expiry = setTimeout(() => backToScan(rescan), Math.max(0, deadline.current - Date.now()));
+    const recheck = setInterval(check, recheckMs);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearTimeout(expiry);
+      clearInterval(recheck);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [grant]);
+
+  useEffect(() => () => { generation.current += 1; list.clear(); }, [list]);
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!grant || busy) return;
+    if (Date.now() >= deadline.current) { backToScan(rescan); return; }
+    const requestGeneration = generation.current;
     setBusy(true);
     setMessage("");
     try {
@@ -83,13 +206,20 @@ export function WaliEntry({ api }: { api: WaliApi }) {
         motif,
         ciri_khusus: ciriKhusus,
       }));
-      setGrant(null);
+      if (requestGeneration !== generation.current) return;
+      setWarna("");
+      setMotif("");
+      setCiriKhusus("");
       setPhase("saved");
       setMessage("Pakaian tercatat.");
+      void list.load(grant.grant);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Data belum tersimpan. Coba lagi.");
+      if (requestGeneration !== generation.current) return;
+      const text = error instanceof Error ? error.message : "Data belum tersimpan. Coba lagi.";
+      if (text === rescan) backToScan(text);
+      else setMessage(text);
     } finally {
-      setBusy(false);
+      if (requestGeneration === generation.current) setBusy(false);
     }
   }
 
@@ -99,17 +229,17 @@ export function WaliEntry({ api }: { api: WaliApi }) {
         <h2 id="wali-title">Pindai QR santri</h2>
         <div aria-hidden="true"><video ref={video} muted playsInline /></div>
         <p role="status">{message || "Menunggu akses kamera…"}</p>
-        <button className="button" type="button" onClick={() => { setPhase("idle"); setMessage(""); }}>Batal</button>
+        <button className="button" type="button" onClick={() => backToScan("")}>Batal</button>
       </section>
     );
   }
 
-  if (phase === "form" && grant) {
+  if (grant && (phase === "form" || phase === "saved") && view.status !== "expired") {
     return (
       <section aria-labelledby="wali-title">
-        <h2 id="wali-title">Catat pakaian</h2>
+        <h2 id="wali-title">{phase === "form" ? "Catat pakaian" : "Pendataan pakaian santri"}</h2>
         <p>{grant.santri.nama} · {grant.santri.kelas}</p>
-        <form onSubmit={save}>
+        {phase === "form" ? <form onSubmit={save}>
           <label>Kategori
             <select required value={kategoriId} onChange={(e) => setKategoriId(e.target.value)}>
               {grant.kategori.map((k) => {
@@ -124,9 +254,12 @@ export function WaliEntry({ api }: { api: WaliApi }) {
           <label>Motif <input value={motif} maxLength={120} onChange={(e) => setMotif(e.target.value)} /></label>
           <label>Ciri khusus <input value={ciriKhusus} maxLength={240} onChange={(e) => setCiriKhusus(e.target.value)} /></label>
           <button className="button primary" type="submit" disabled={busy || !kategoriId}>Simpan</button>
-          <button className="button" type="button" disabled={busy} onClick={reset}>Batal</button>
-        </form>
+          <button className="button" type="button" disabled={busy} onClick={() => backToScan("")}>Batal</button>
+        </form> : (
+          <button className="button primary" type="button" onClick={() => { backToScan(""); setPhase("scanning"); }}>Pindai QR santri lain</button>
+        )}
         <p role="status">{message}</p>
+        <WaliCards view={view} onRetry={() => void list.load(grant.grant)} />
       </section>
     );
   }
@@ -135,8 +268,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
     <section aria-labelledby="wali-title">
       <h2 id="wali-title">Pendataan pakaian santri</h2>
       <button className="button primary" type="button" disabled={busy} onClick={() => { setMessage(""); setPhase("scanning"); }}>Pindai QR santri</button>
-      {phase === "saved" && <p role="status">{message}</p>}
-      {phase !== "saved" && message && <p role="alert">{message}</p>}
+      {(view.status === "expired" || message) && <p role="alert">{view.status === "expired" ? view.message : message}</p>}
     </section>
   );
 }
