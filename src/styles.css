@@ -1742,6 +1742,24 @@ tbody tr:hover, .verification-item { background: rgb(247 200 211 / .22); }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .stat-card, .panel, .card, .student-banner, .topbar { background-color: #fffaf0; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+/* Umpan balik ketukan: tombol menyusut sebentar saat ditekan. Memakai properti scale agar tidak
+   bentrok dengan transform/hover bawaan komponen. */
+:where(button, a[href], [role="button"], [role="tab"], [role="menuitem"], summary, label[for]) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: scale 0.12s cubic-bezier(0.2, 0.9, 0.3, 1.3), filter 0.12s ease;
+}
+:where(button, a[href], [role="button"], [role="tab"], [role="menuitem"], summary, label[for]):active:not(:disabled, [aria-disabled="true"]) {
+  scale: 0.94;
+  filter: brightness(0.94);
+  transition-duration: 0.05s;
+}
+:where(.nav-item, .mobile-nav button, nav button):active:not(:disabled, [aria-disabled="true"]) { scale: 0.9; }
+@media (prefers-reduced-motion: reduce) {
+  :where(button, a[href], [role="button"], [role="tab"], [role="menuitem"], summary, label[for]) { transition: none; }
+  :where(button, a[href], [role="button"], [role="tab"], [role="menuitem"], summary, label[for]):active { scale: none; }
+}
+
 @page {
   size: A4 portrait;
   margin: 12mm;

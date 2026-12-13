@@ -19,6 +19,7 @@ import { DatabaseExplorerView } from "./components/DatabaseExplorerView";
 import { GlobalQuickJump } from "./components/GlobalQuickJump";
 import { StudentQuickInspector } from "./components/StudentQuickInspector";
 import "./styles.css";
+import { initClickFeedback } from "./lib/click-feedback";
 
 type Role = "admin" | "koordinator" | "musyrifah" | "wali";
 type UserProfile = {
@@ -1794,4 +1795,7 @@ function EntityList({
   );
 }
 const root = document.getElementById("root");
-if (root) createRoot(root).render(<App />);
+if (root) {
+  initClickFeedback(document, navigator, window);
+  createRoot(root).render(<App />);
+}
