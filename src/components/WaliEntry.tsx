@@ -1,3 +1,4 @@
+import { NameTagGuide } from "./NameTagGuide";
 import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ScanLine, Shirt, UserRound } from "lucide-react";
 import { ClothingRules } from "./ClothingRules";
@@ -334,6 +335,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
                   </option>)}
                 </select>
               </label>
+              <NameTagGuide nama={selected?.nama} />
               {!available.length && <p className="text-sm opacity-80">Tidak ada kategori yang tersedia untuk ditambah.</p>}
               {selected && <>
                 <label className="block space-y-1"><span className="font-medium">Jumlah pakaian</span>

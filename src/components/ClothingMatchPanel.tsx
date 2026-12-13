@@ -1,3 +1,4 @@
+import { NameTagGuide } from "./NameTagGuide";
 import { useState } from "react";
 import { AlertCircle, CheckCircle2, Link2, Loader2 } from "lucide-react";
 import { formatCategoryLimit } from "../lib/category-limit";
@@ -134,6 +135,7 @@ export function ClothingMatchPanel({ studentId, photo, categories, api, disabled
             <option value="">{active.length ? "Pilih kategori pakaian" : "Tidak ada kategori tersedia"}</option>
             {active.map((c) => <option key={c.id} value={c.id}>{c.nama}{c.batas_jumlah !== undefined ? ` (${formatCategoryLimit(c.nama, c.batas_jumlah)})` : ""}</option>)}
           </select>
+          <NameTagGuide nama={selected?.nama} />
           <input aria-label="Warna pakaian baru" maxLength={40} value={warna} onChange={(e) => setWarna(e.target.value)} placeholder="Warna (opsional)"
             className="w-full min-h-[42px] rounded-xl border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 py-2 text-sm" />
           <input aria-label="Ciri khusus pakaian baru" maxLength={240} value={ciri} onChange={(e) => setCiri(e.target.value)} placeholder="Ciri khusus (opsional)"

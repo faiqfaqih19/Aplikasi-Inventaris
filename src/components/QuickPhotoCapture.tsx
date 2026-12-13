@@ -1,3 +1,4 @@
+import { NameTagGuide } from "./NameTagGuide";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   AlertCircle,
@@ -493,6 +494,7 @@ export function QuickPhotoCapture({
               <option value="">{available.length ? "Pilih kategori pakaian" : checkingCapacity ? "Memeriksa kategori…" : "Tidak ada kategori tersedia"}</option>
               {available.map((c) => <option key={c.id} value={c.id}>{c.nama}{c.batas_jumlah !== undefined ? ` (${formatCategoryLimit(c.nama, c.batas_jumlah)})` : ""}</option>)}
             </select>
+            <NameTagGuide nama={selectedCategory?.nama} />
             {checkingCapacity && <p role="status" className="text-sm">Memeriksa ketersediaan kategori…</p>}
             {hasLimits && currentCapacity && !currentCapacity.counts && <p role="status" className="text-sm">
               Batas kategori belum dapat diperiksa. <button type="button" className="text-button" onClick={() => {

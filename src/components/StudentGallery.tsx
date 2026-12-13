@@ -1,3 +1,4 @@
+import { NameTagGuide } from "./NameTagGuide";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatCategoryLimit } from "../lib/category-limit";
 import { ClothingRules } from "./ClothingRules";
@@ -721,6 +722,7 @@ export function StudentGallery({
                     ))}
                   </select>
                 </label>
+                <NameTagGuide nama={formCategories.find((c) => c.id === formCategoryId)?.nama} />
                 <label>
                   Warna
                   <input
