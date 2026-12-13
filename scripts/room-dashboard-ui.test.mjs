@@ -245,6 +245,17 @@ createRoot(document.querySelector('main')).render(createElement(RoomDashboard, {
     assert.equal(desktop.progress, 6, 'ringkasan + 5 kamar berisi santri; kamar tanpa santri tanpa bar 0%');
     assert.equal(desktop.hiddenProgressLabels, 0, 'bar progres kamar tidak boleh terbaca ganda');
     assert.match(desktop.heroBackground, /#313860|rgb\(49, 56, 96\)/i, 'hero harus navy');
+    const glass = () => evaluate(`(() => {
+      const card = getComputedStyle(document.querySelector('.room-dashboard__room'));
+      return [card.backdropFilter, card.backgroundImage, getComputedStyle(document.querySelector('.room-dashboard')).backgroundImage];
+    })()`);
+    const [filter, shine, backdrop] = await glass();
+    assert.match(filter, /blur/);
+    assert.match(shine, /linear-gradient/);
+    assert.match(backdrop, /radial-gradient/);
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
+    assert.equal((await glass())[0], 'none');
+    await send('Emulation.setEmulatedMedia', { features: [] });
     await shot('desktop-1440.png');
 
     // Keyboard: Tab 5x dari awal dokumen menuju kartu ASMAA1 (s1), lalu Enter.
