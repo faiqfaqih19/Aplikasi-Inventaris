@@ -104,17 +104,17 @@ test('SSR: kegagalan pemuatan ulang menandai data terakhir dan tetap memberi aks
   assert.match(html, /Kamar Uji A/);
 });
 
-const rayonColors = { ASIYAH: '#4338ca', ASMAA: '#15803d', DZATURRIQA: '#4b5563', FATIMAH: '#86198f', KHADIJAH: '#92400e', MARYAM: '#0f766e' };
+const rayonColors = { ASIYAH: ['#fff7e6', '#2d3a47'], ASMAA: ['#f7c8d3', '#2d3a47'], DZATURRIQA: ['#b46a72', '#101010'], FATIMAH: ['#a8b58a', '#2d3a47'], KHADIJAH: ['#a9b7c6', '#2d3a47'], MARYAM: ['#2d3a47', '#fff7e6'] };
 const channel = (hex, at) => parseInt(hex.slice(at, at + 2), 16) / 255;
 const luminance = (hex) => [1, 3, 5].map((at) => channel(hex, at)).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
   .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
 
-test('CSS: warna judul rayon di CSS sama dengan tabel uji dan kontras teks putih memenuhi WCAG AA', async () => {
+test('CSS: enam warna kartu rayon sesuai palet dan kontras teks memenuhi WCAG AA', async () => {
   const css = await readFile(new URL('../src/components/RoomDashboard.css', import.meta.url), 'utf8');
-  for (const [rayon, color] of Object.entries(rayonColors)) {
-    assert.match(css, new RegExp(`data-rayon="${rayon}"\\] \\{ --rd-color: ${color}`), rayon);
-    assert.ok(contrast(color, '#ffffff') >= 4.5, `${rayon} kontras ${contrast(color, '#ffffff').toFixed(2)}`);
+  for (const [rayon, [color, ink]] of Object.entries(rayonColors)) {
+    assert.match(css, new RegExp(`data-rayon="${rayon}"\\] \\{ --rd-color: ${color}; --rd-ink: ${ink}`), rayon);
+    assert.ok(contrast(color, ink) >= 4.5, `${rayon} kontras ${contrast(color, ink).toFixed(2)}`);
   }
 });
 

@@ -160,22 +160,23 @@
 /* Rayon: warna judul + kartu */
 .room-dashboard__rayon {
   --rd-color: #334155;
+  --rd-ink: #fff;
   display: grid;
   gap: 12px;
 }
-.room-dashboard__rayon[data-rayon="ASIYAH"] { --rd-color: #4338ca; }     /* nila */
-.room-dashboard__rayon[data-rayon="ASMAA"] { --rd-color: #15803d; }      /* hijau */
-.room-dashboard__rayon[data-rayon="DZATURRIQA"] { --rd-color: #4b5563; } /* abu */
-.room-dashboard__rayon[data-rayon="FATIMAH"] { --rd-color: #86198f; }    /* plum */
-.room-dashboard__rayon[data-rayon="KHADIJAH"] { --rd-color: #92400e; }   /* oker */
-.room-dashboard__rayon[data-rayon="MARYAM"] { --rd-color: #0f766e; }     /* teal */
+.room-dashboard__rayon[data-rayon="ASIYAH"] { --rd-color: #fff7e6; --rd-ink: #2d3a47; }
+.room-dashboard__rayon[data-rayon="ASMAA"] { --rd-color: #f7c8d3; --rd-ink: #2d3a47; }
+.room-dashboard__rayon[data-rayon="DZATURRIQA"] { --rd-color: #b46a72; --rd-ink: #101010; }
+.room-dashboard__rayon[data-rayon="FATIMAH"] { --rd-color: #a8b58a; --rd-ink: #2d3a47; }
+.room-dashboard__rayon[data-rayon="KHADIJAH"] { --rd-color: #a9b7c6; --rd-ink: #2d3a47; }
+.room-dashboard__rayon[data-rayon="MARYAM"] { --rd-color: #2d3a47; --rd-ink: #fff7e6; }
 .room-dashboard__rayon h3 {
   font-size: 17px;
   letter-spacing: 0.4px;
-  color: var(--rd-color);
+  color: #2d3a47;
 }
 .room-dashboard__rayon .room-dashboard__badge {
-  color: #fff;
+  color: var(--rd-ink);
   background: var(--rd-color);
 }
 .room-dashboard__grid {
@@ -194,11 +195,18 @@
   border-radius: var(--rd-radius);
   font: inherit;
   text-align: left;
-  color: #fff;
+  color: var(--rd-ink);
   background: var(--rd-color);
   box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
+.room-dashboard__room progress {
+  color: var(--rd-ink);
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+.room-dashboard__room progress::-webkit-progress-bar { background: transparent; }
+.room-dashboard__room progress::-webkit-progress-value { background: currentColor; }
+.room-dashboard__room progress::-moz-progress-bar { background: currentColor; }
 .room-dashboard__room:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 16px rgba(15, 23, 42, 0.2);
@@ -231,7 +239,7 @@
   display: block;
   margin-top: 2px;
   font-size: 12px;
-  opacity: 0.92;
+  color: inherit;
   overflow-wrap: anywhere;
 }
 .room-dashboard__bed,
