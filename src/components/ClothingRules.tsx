@@ -35,15 +35,34 @@ const ketentuanBarang = [
   "Tidak membawa buku novel, komik, kumpulan cerpen, tabloid, majalah, dan media cetak lainnya. Jika membawa buku bacaan ilmiah dari rumah, maka wajib izin dan meminta cap kepada pembina terlebih dahulu.",
 ];
 
+// ponytail: acknowledgement lasts for this page visit; no persistence across reloads.
+const acknowledged = new Set<string>();
+
 type Props = {
   onContinue: () => void;
+  reminderKey?: string;
   categories?: ReadonlyArray<{ nama: string; aktif?: boolean; batas_jumlah?: number | null }>;
 };
 
-export function ClothingRules({ onContinue, categories = [], paged = false, canAdvance = true }: Props & { paged?: boolean; canAdvance?: boolean }) {
+export function ClothingRules({ onContinue, reminderKey, categories = [], paged = false, canAdvance = true }: Props & { paged?: boolean; canAdvance?: boolean }) {
   const [step, setStep] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
+  const reminder = useRef<HTMLDialogElement>(null);
+  const continueEntry = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!reminderKey || acknowledged.has(reminderKey)) return onContinue();
+    event.currentTarget.focus();
+    reminder.current?.showModal();
+  };
+  const nameTagReminder = reminderKey && <dialog ref={reminder} className="name-tag-reminder" aria-labelledby={`${id}-tag-title`} aria-describedby={`${id}-tag-text`}>
+    <h2 id={`${id}-tag-title`}>Pengingat label nama</h2>
+    <p id={`${id}-tag-text`}>Mohon pasang label nama santri (name tag) pada setiap pakaian sebelum dicatat agar tidak tertukar.</p>
+    <button type="button" className="button primary" onClick={() => {
+      acknowledged.add(reminderKey);
+      reminder.current?.close();
+      onContinue();
+    }}>Saya mengerti</button>
+  </dialog>;
   const limits = categories.filter(c => c.aktif !== false && c.batas_jumlah !== undefined);
   const remainingRules = ketentuanPakaian.map((text, index) => <li key={text}>{text}
             {index === 3 && limits.length > 0 && <details><summary>Lihat batas per kategori</summary>
@@ -66,9 +85,10 @@ export function ClothingRules({ onContinue, categories = [], paged = false, canA
       <header key={step}><small>Bagian {step + 1} dari 3</small><h3 ref={heading} tabIndex={-1} id={id}>{title}</h3></header>
       {step === 0 && <p>Setiap santri harus berpakaian sopan dan sesuai dengan syariat Islam dengan ketentuan sebagai berikut :</p>}
       <ol>{step === 2 ? remainingRules : (step === 0 ? ketentuanBusana : ketentuanBarang).map(text => <li key={text}>{text}</li>)}</ol>
+      {nameTagReminder}
       <div className="rules-navigation">
         {step > 0 && <button className="button secondary" type="button" onClick={() => navigate(step - 1)}>Kembali</button>}
-        <button className="button primary" type="button" disabled={!canAdvance} onClick={() => step < 2 ? navigate(step + 1) : onContinue()}>{step < 2 ? "Selanjutnya" : "Lanjut ke input pakaian"}</button>
+        <button className="button primary" type="button" disabled={!canAdvance} onClick={(event) => step < 2 ? navigate(step + 1) : continueEntry(event)}>{step < 2 ? "Selanjutnya" : "Lanjut ke input pakaian"}</button>
       </div>
     </section>;
   }
@@ -90,7 +110,8 @@ export function ClothingRules({ onContinue, categories = [], paged = false, canA
         <header><small>Bagian 2 dari 2</small><h3>Ketentuan Barang Berharga</h3></header>
         <ol>{ketentuanBarang.map(text => <li key={text}>{text}</li>)}</ol>
       </section>
-      <button type="button" className="button primary" onClick={onContinue}>Lanjut ke input pakaian</button>
+      {nameTagReminder}
+      <button type="button" className="button primary" onClick={continueEntry}>Lanjut ke input pakaian</button>
     </section>
   );
 }

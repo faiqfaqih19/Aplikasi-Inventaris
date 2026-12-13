@@ -17,12 +17,21 @@ import { StudentGallery } from '/src/components/StudentGallery.tsx';
 import '/src/styles.css';
 
 const root = createRoot(document.querySelector('main'));
-const categories = [{ id: 'shirt', nama: 'Kemeja Uji', aktif: true, batas_jumlah: 5 }];
+const categories = [
+  { id: 'shirt', nama: 'Kemeja Uji', aktif: true, batas_jumlah: 1 },
+  { id: 'skirt', nama: 'Rok Uji', aktif: true, batas_jumlah: 1 },
+  { id: 'uniform', nama: 'Seragam Sekolah', aktif: true, batas_jumlah: null },
+];
 const requests = [];
 let quickClicks = 0;
 const api = async (path, options) => {
   if (options) requests.push({ path, ...options });
-  return path.startsWith('/api/pakaian?') ? [{ id: 'item', kategori_id: 'shirt', status: 'aktif', foto_pakaian: [] }] : {};
+  if (!path.startsWith('/api/pakaian?')) return {};
+  const id = new URLSearchParams(path.split('?')[1]).get('santri_id');
+  return [
+    { id: 'item', santri_id: id, kategori_id: 'shirt', status: id === 'A' ? 'aktif' : 'diarsipkan', foto_pakaian: [] },
+    { id: 'item-2', santri_id: id, kategori_id: 'skirt', status: id === 'B' ? 'aktif' : 'diarsipkan', foto_pakaian: [] },
+  ];
 };
 const render = (id) => flushSync(() => root.render(createElement(StudentGallery, {
   student: { id, kode: id, nama: 'Santri ' + id, kelas: '7', kamar_id: 'kamar', status_pendataan: 'belum_dimulai' },
@@ -46,31 +55,43 @@ const guide = () => {
 void (async () => {
 try {
   render('A');
+  for (let i = 0; !button('Ubah') && i < 50; i++) await new Promise(resolve => setTimeout(resolve, 20));
   click('Tambah pakaian');
   let box = guide();
   box.scrollTop = box.scrollHeight;
   check(box.scrollTop > 0, 'Panduan uji harus bisa digulir');
   click('Lanjut ke input pakaian', box);
+  check(document.querySelector('dialog[open]') && !box.querySelector('form'), 'Pengingat harus menahan tambah manual');
+  click('Saya mengerti', document.querySelector('dialog[open]'));
   box = dialog();
   check(!box.querySelector('.clothing-rules'), 'Lanjut harus mengganti panduan dengan form');
   check(box.textContent.includes('Santri A'), 'Form harus mempertahankan santri');
   check(box.querySelector('select') === document.activeElement, 'Fokus harus pindah ke pilihan kategori');
+  check(!box.querySelector('option[value="shirt"]') && box.querySelector('option[value="skirt"]') && box.querySelector('option[value="uniform"]'),
+    'Tambah manual harus menyembunyikan kategori penuh saja');
+  check(document.querySelector('[aria-label="Filter kategori pakaian"] option[value="shirt"]'), 'Filter riwayat harus tetap menampilkan kategori penuh');
   check(box.scrollTop === 0, 'Form harus mulai dari atas');
   click('Tutup', box);
   click('Tambah pakaian');
   click('Lanjut ke input pakaian', guide());
+  check(!document.querySelector('dialog[open]'), 'Pengingat tidak boleh diulang untuk santri sama');
   render('B');
   check(!dialog(), 'Tutup dialog lama ketika santri berganti');
   render('A');
   check(!dialog(), 'Sesi lama tidak boleh kembali ketika memilih ulang santri');
   render('B');
+  for (let i = 0; !button('Ubah') && i < 50; i++) await new Promise(resolve => setTimeout(resolve, 20));
   click('Tambah pakaian');
   click('Lanjut ke input pakaian', guide());
+  check(document.querySelector('dialog[open]'), 'Pengingat harus tampil untuk santri lain');
+  click('Saya mengerti', document.querySelector('dialog[open]'));
+  check(dialog().querySelector('option[value="shirt"]') && !dialog().querySelector('option[value="skirt"]'), 'Kapasitas harus mengikuti santri B');
   click('Simpan pakaian', dialog());
   check(JSON.parse(requests[0]?.body ?? 'null')?.santri_id === 'B', 'Form harus menyimpan untuk santri yang benar');
   for (let i = 0; !button('Ubah') && i < 50; i++) await new Promise(resolve => setTimeout(resolve, 20));
   click('Ubah');
   check(dialog()?.querySelector('form') && !dialog().querySelector('.clothing-rules'), 'Ubah harus langsung membuka form');
+  check(dialog().querySelector('select')?.value === 'skirt' && dialog().querySelector('option[value="skirt"]'), 'Ubah harus menyimpan opsi kategori penuh');
   click('Tutup', dialog());
   click('Input Foto Pakaian');
   check(quickClicks === 1 && !dialog(), 'Foto cepat tetap membuka jalurnya sendiri');

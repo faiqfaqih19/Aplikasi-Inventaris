@@ -92,14 +92,14 @@ async function readOverview(db: SupabaseClient, profile: Profile, forOverview: b
   const admin = role === "admin";
   const needsAssignments = (forOverview || forAnomalies) && (admin || role === "musyrifah");
   const needsSync = admin && (forOverview || forAnomalies);
-  const [rooms, students, categories, clothes, verifications, assignments, staff, jobs, auditResult] = await Promise.all([
+  const [rooms, students, categories, clothes, verifications, assignments, staffProfiles, jobs, auditResult] = await Promise.all([
     listAll<Room>((from, to) => db.from("kamar").select(roomFields).order("kode").order("id").range(from, to)),
     listAll<Student>((from, to) => db.from("santri").select(studentFields).order("kode").order("id").range(from, to)),
     listCategories(db),
     listClothing(db),
     forOverview ? listVerifications(db) : [],
     needsAssignments ? listAll<Assignment>((from, to) => db.from("penugasan_kamar").select("user_id,kamar_id").order("user_id").order("kamar_id").range(from, to)) : [],
-    admin && forOverview ? listAll<Staff>((from, to) => db.from("profiles").select("user_id,nama,email,role,aktif").order("nama").order("user_id").range(from, to)) : [],
+    admin && forOverview ? listAll<Staff & { deleted_at: string | null }>((from, to) => db.from("profiles").select("user_id,nama,email,role,aktif,deleted_at").order("nama").order("user_id").range(from, to)) : [],
     needsSync ? listAll<SyncJob>((from, to) => db.from("sync_jobs").select("id,foto_id,state").order("id").range(from, to)) : [],
     admin && forOverview ? db.from("audit_log").select("id,actor_id,aksi,entity_type,entity_id,created_at,ringkasan", { count: "exact" })
       .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50) : null,
@@ -107,7 +107,8 @@ async function readOverview(db: SupabaseClient, profile: Profile, forOverview: b
   if (auditResult) checkDb(auditResult.error);
   const audits = (auditResult?.data ?? []) as Audit[];
   const roomById = new Map(rooms.map((room) => [room.id, room]));
-  const staffById = new Map(staff.map((person) => [person.user_id, person.nama]));
+  const staffById = new Map(staffProfiles.map((person) => [person.user_id, person.nama]));
+  const staff = staffProfiles.flatMap(({ deleted_at, ...person }) => deleted_at ? [] : [person]);
   const clothesByStudent = groupBy(clothes, (item) => item.santri_id);
   const clothesByCategory = groupBy(clothes, (item) => item.kategori_id);
   const assignmentsByRoom = groupBy(assignments, (item) => item.kamar_id);

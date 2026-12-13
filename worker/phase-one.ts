@@ -274,6 +274,7 @@ async function list(db: SupabaseClient, table: string, columns: string, sorting:
   const rows: unknown[] = [];
   for (let offset = 0; ; offset += pageSize) {
     let query = db.from(table).select(columns);
+    if (table === "profiles") query = query.is("deleted_at", null);
     for (const key of sorting) query = query.order(key);
     const { data, error } = await query.range(offset, offset + pageSize - 1);
     checkDb(error);
@@ -422,11 +423,18 @@ async function handleStaff(request: Request, path: string[], env: PhaseOneEnv, d
     return respond({ user_id: data.user.id, nama, email, role, aktif: true }, 201);
   }
 
+  if (request.method === "DELETE" && path.length === 2) {
+    const userId = fieldUuid(id);
+    const { data, error } = await db.rpc("delete_staff", { p_user_id: userId });
+    checkDb(error);
+    return data ? respond({ id: userId, deleted: true }) : fail(404, "Akun petugas tidak ditemukan.");
+  }
+
   if (request.method !== "PATCH" || !id) return fail(405, "Metode tidak tersedia.");
   const userId = fieldUuid(id);
   if (path.length === 3 && path[2] === "password") {
     const { password } = useFields(await readBody(request), { password: fieldPassword }, ["password"]) as { password: string };
-    const target = await db.from("profiles").select("user_id").eq("user_id", userId).maybeSingle();
+    const target = await db.from("profiles").select("user_id").eq("user_id", userId).is("deleted_at", null).maybeSingle();
     checkDb(target.error);
     if (!target.data) return fail(404, "Akun petugas tidak ditemukan.");
     const { error } = await serviceClient(env).auth.admin.updateUserById(userId, { password });

@@ -33,3 +33,16 @@
 .rules-navigation { display:flex; flex-wrap:wrap; gap:.5rem; border-top:1px solid #dbe9e4; padding-top:.5rem; }
 .rules-navigation .button { width:auto; flex:1 1 auto; }
 fieldset:has(.clothing-rules--paged:not([data-guide-step="1"])) > .student-picker { display:none; }
+.name-tag-reminder {
+  margin: auto;
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid #cde3dc;
+  border-radius: 1rem;
+  background: white;
+  color: #263c37;
+}
+.name-tag-reminder p { margin-block: .75rem; }
+.name-tag-reminder::backdrop { background: rgb(15 23 42 / .6); }

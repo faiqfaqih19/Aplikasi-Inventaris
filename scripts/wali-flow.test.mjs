@@ -106,6 +106,15 @@ async function scanFromGallery() {
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+async function finishGuide() {
+  click('Lanjut ke input pakaian');
+  await until(() => el('dialog[open]'), 'Guide must open name-tag reminder first');
+  check(!el('form') && el('dialog[open]').matches(':modal'), 'Reminder must hold entry');
+  const ok = button('Saya mengerti');
+  check(document.activeElement === ok, 'Acknowledgement must receive focus');
+  click('Saya mengerti');
+}
+
 async function flow() {
   createRoot(el('main')).render(createElement(WaliEntry, { api }));
   await until(() => el('video') && el('input[type="file"]') && !el('input[type="file"]').disabled, 'Scanner missing');
@@ -121,7 +130,7 @@ async function flow() {
     click('Selanjutnya');
     await until(() => el('[data-guide-step]')?.dataset.guideStep !== step, 'Guide must change pages');
   }
-  click('Lanjut ke input pakaian');
+  await finishGuide();
   await until(() => el('form select'), 'Guide did not open item form');
   check(!el('.clothing-rules') && !el('input[type="file"]'), 'Entry must not show guide or photo controls');
   check(el('select').value === 'shirt' && el('form').querySelectorAll('input').length === 3, 'Only category and item details may be edited');
@@ -141,7 +150,7 @@ async function flow() {
   check(!el('form') && !el('input') && !el('video'), 'Profile must stay read-only');
   click('Tambah pakaian');
   await until(() => el('form select')?.value === 'skirt', 'Add again must pick available category');
-  check(el('option[value="shirt"]').disabled, 'Full category must be disabled');
+  check(!el('option[value="shirt"]'), 'Full category must be hidden, not disabled');
   check(el('form input').value === '', 'Next item must start with blank details');
   click('Simpan');
   await until(() => text().includes('2 item'), 'Second save did not update count');
@@ -158,6 +167,12 @@ async function flow() {
   await scanFromGallery();
   await until(() => el('.clothing-rules') && text().includes('Santri Kedua'), 'New scan must restart guide with new identity');
   check(!text().includes('Kamar Uji') && !text().includes('T-0042'), 'Missing optional fields must not reuse prior scan data');
+  for (const step of ['2', '3']) {
+    click('Selanjutnya');
+    await until(() => el('[data-guide-step]')?.dataset.guideStep === step, 'Guide must change pages');
+  }
+  await finishGuide();
+  await until(() => el('form select')?.value === 'shirt', 'New student must not inherit first student’s full category');
 }
 
 export { flow };

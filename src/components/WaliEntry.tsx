@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ScanLine, Shirt, UserRound } from "lucide-react";
 import { ClothingRules } from "./ClothingRules";
 import { WaliScannerView } from "./WaliScannerView";
@@ -124,14 +124,16 @@ export function WaliEntry({ api }: { api: WaliApi }) {
   const [list] = useState(() => createWaliList((path, init) => latestApi.current(path, init)));
   const view = useSyncExternalStore(list.subscribe, list.get, list.get);
   const heading = useRef<HTMLHeadingElement>(null);
+  const entryId = useId();
   const categories = grant?.kategori ?? [];
-  const selected = categories.find((k) => k.id === kategoriId);
+  const available = categories.filter((k) => !categoryFull(k));
+  const selected = available.find((k) => k.id === kategoriId);
 
   useEffect(() => { heading.current?.focus(); }, [phase]);
 
   function startForm() {
     requestId.current = crypto.randomUUID();
-    setKategoriId(categories.find((k) => !categoryFull(k))?.id ?? "");
+    setKategoriId(available[0]?.id ?? "");
     setMessage("");
     setPhase("form");
   }
@@ -236,7 +238,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!grant || busy || !selected || categoryFull(selected)) return;
+    if (!grant || busy || !selected) return;
     if (Date.now() >= deadline.current) { backToScan(rescan); return; }
     const requestGeneration = generation.current;
     setBusy(true);
@@ -302,7 +304,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
           </div>
         </header>
         {phase === "guide" && <>
-          <ClothingRules paged categories={categories} onContinue={startForm} />
+          <ClothingRules paged categories={categories} reminderKey={kode ? `wali:${kode}` : `wali-scan:${entryId}:${generation.current}`} onContinue={startForm} />
           {scanAgain}
         </>}
         {phase === "form" && (
@@ -312,12 +314,12 @@ export function WaliEntry({ api }: { api: WaliApi }) {
               <label className="block space-y-1"><span className="font-medium">Kategori pakaian</span>
                 <select className={inputClass} required value={kategoriId} onChange={(e) => setKategoriId(e.target.value)}>
                   <option value="" disabled>Pilih kategori</option>
-                  {categories.map((k) => <option key={k.id} value={k.id} disabled={categoryFull(k)}>
-                    {k.nama} — {formatCategoryLimit(k.nama, k.batas_jumlah)}{k.batas_jumlah !== null ? ` (${k.terisi} tercatat)` : ""}{categoryFull(k) ? " — penuh" : ""}
+                  {available.map((k) => <option key={k.id} value={k.id}>
+                    {k.nama} — {formatCategoryLimit(k.nama, k.batas_jumlah)}{k.batas_jumlah !== null ? ` (${k.terisi} tercatat)` : ""}
                   </option>)}
                 </select>
               </label>
-              {categories.every(categoryFull) && <p className="text-sm text-slate-600">Tidak ada kategori yang tersedia untuk ditambah.</p>}
+              {!available.length && <p className="text-sm text-slate-600">Tidak ada kategori yang tersedia untuk ditambah.</p>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block space-y-1"><span className="font-medium">Warna</span>
                   <input className={inputClass} value={warna} maxLength={80} onChange={(e) => setWarna(e.target.value)} />
@@ -332,7 +334,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
             </fieldset>
             <p role="alert" className={message ? "text-sm text-red-700" : "sr-only"}>{message}</p>
             <div className="flex flex-wrap gap-2">
-              <button className="button primary" type="submit" disabled={busy || !selected || categoryFull(selected)}>{busy ? "Menyimpan…" : "Simpan"}</button>
+              <button className="button primary" type="submit" disabled={busy || !selected}>{busy ? "Menyimpan…" : "Simpan"}</button>
               <button className="button secondary" type="button" disabled={busy} onClick={() => { showProfile(); void list.load(grant.grant); }}>Kembali ke profil</button>
             </div>
           </form>

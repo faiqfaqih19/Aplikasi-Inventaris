@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatCategoryLimit } from "../lib/category-limit";
 import { ClothingRules } from "./ClothingRules";
+import { countActiveClothing, creationCategories } from "./clothing-capacity";
 import { QrCode } from "lucide-react";
 import { compressPhotoToWebp, formatBytes, type CompressedPhoto } from "../lib/image";
 import { VerificationPanel } from "./PhaseThreeViews";
@@ -142,7 +143,10 @@ export function StudentGallery({
   onQuickPhoto?: () => void;
   refreshTick?: number;
 }) {
-  const [items, setItems] = useState<ClothingItem[]>([]);
+  const [inventory, setInventory] = useState<{ studentId: string; items: ClothingItem[] } | null>(null);
+  const currentInventory = inventory?.studentId === student.id ? inventory : null;
+  const items = currentInventory?.items ?? [];
+  const listRequest = useRef(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingPhotoId, setDeletingPhotoId] = useState("");
@@ -184,27 +188,33 @@ export function StudentGallery({
     () => categories.filter((c) => c.aktif),
     [categories],
   );
+  const available = creationCategories(categories, currentInventory ? countActiveClothing(items) : null);
+  const formCategories = editingItem ? activeCategories : available;
+  const formCategoryId = editingItem || available.some(c => c.id === kategoriId) ? kategoriId : "";
   const categoryName = useCallback(
     (id: string) => categories.find((c) => c.id === id)?.nama || "Kategori",
     [categories],
   );
 
   const loadItems = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoading(true);
     setError("");
     try {
-      const data = await api<ClothingItem[]>(`/api/pakaian?santri_id=${student.id}`);
-      setItems(data);
+      const data = await api<ClothingItem[]>(`/api/pakaian?santri_id=${encodeURIComponent(student.id)}`);
+      if (request === listRequest.current) setInventory({ studentId: student.id, items: data });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Daftar pakaian belum dapat dimuat.");
+      if (request === listRequest.current) setError(e instanceof Error ? e.message : "Daftar pakaian belum dapat dimuat.");
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
   }, [api, student.id]);
 
   useEffect(() => {
+    setInventory(current => current?.studentId === student.id ? current : null);
     void loadItems();
-  }, [loadItems, refreshTick]);
+    return () => { listRequest.current += 1; };
+  }, [loadItems, refreshTick, student.id]);
 
   // Polling ringan: hanya saat ada foto masih pending, berhenti otomatis saat semua ready/failed.
   // ponytail: interval tetap 5 detik tanpa backoff; cukup untuk satu kamar, bukan untuk banyak pengguna.
@@ -214,8 +224,9 @@ export function StudentGallery({
   useEffect(() => {
     if (!hasPending) return;
     const id = window.setInterval(() => {
-      void api<ClothingItem[]>(`/api/pakaian?santri_id=${student.id}`)
-        .then((data) => setItems(data))
+      const request = listRequest.current;
+      void api<ClothingItem[]>(`/api/pakaian?santri_id=${encodeURIComponent(student.id)}`)
+        .then(data => { if (request === listRequest.current) setInventory({ studentId: student.id, items: data }); })
         .catch(() => undefined);
     }, 5000);
     return () => window.clearInterval(id);
@@ -237,7 +248,7 @@ export function StudentGallery({
 
   const openCreate = () => {
     setEditingItem(null);
-    setKategoriId(activeCategories[0]?.id || "");
+    setKategoriId("");
     setWarna("");
     setMotif("");
     setCiriKhusus("");
@@ -248,6 +259,7 @@ export function StudentGallery({
   };
 
   const continueCreate = () => {
+    setKategoriId(available[0]?.id ?? "");
     setModal((current) => current?.studentId === student.id && current.step === "rules"
       ? { studentId: student.id, step: "form" }
       : current);
@@ -322,7 +334,7 @@ export function StudentGallery({
 
   const handleSave = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!kategoriId) {
+    if (!formCategoryId) {
       setError("Pilih kategori pakaian terlebih dahulu.");
       return;
     }
@@ -689,19 +701,20 @@ export function StudentGallery({
                 ×
               </button>
             </div>
-            {showRules ? <ClothingRules onContinue={continueCreate} categories={categories} /> : <form onSubmit={handleSave}>
+            {showRules ? <ClothingRules onContinue={continueCreate} categories={categories} reminderKey={`staff:${student.id}`} /> : <form onSubmit={handleSave}>
               <div className="modal-body">
                 {error && <div className="alert error">{error}</div>}
+                {!editingItem && !currentInventory && loading && <p role="status">Memeriksa ketersediaan kategori…</p>}
                 <label>
                   Kategori pakaian
                   <select
                     ref={categoryRef}
-                    value={kategoriId}
+                    value={formCategoryId}
                     onChange={(e) => setKategoriId(e.target.value)}
                     required
                   >
-                    <option value="">Pilih kategori</option>
-                    {activeCategories.map((c) => (
+                    <option value="">{formCategories.length ? "Pilih kategori" : "Tidak ada kategori tersedia"}</option>
+                    {formCategories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.nama}{c.batas_jumlah !== undefined ? ` (${formatCategoryLimit(c.nama, c.batas_jumlah)})` : ""}
                       </option>
@@ -776,7 +789,7 @@ export function StudentGallery({
                 <button
                   type="submit"
                   className="button primary"
-                  disabled={saving || compressing}
+                  disabled={saving || compressing || !formCategoryId}
                 >
                   {saving ? "Menyimpan…" : "Simpan pakaian"}
                 </button>

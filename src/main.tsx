@@ -78,6 +78,8 @@ function App() {
   const [students, setStudents] = useState<Student[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
+  const [deletingStaff, setDeletingStaff] = useState(false);
+  const staffDeletePending = useRef(false);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(null);
   const [busy, setBusy] = useState(false);
@@ -121,6 +123,8 @@ function App() {
     setStudents([]);
     setCategories([]);
     setStaff([]);
+    setDeletingStaff(false);
+    staffDeletePending.current = false;
     setAssignments([]);
     setDashboardStats(null);
     setPage("dashboard");
@@ -397,6 +401,32 @@ function App() {
         setError(e instanceof Error ? e.message : "Perubahan gagal disimpan.");
     } finally {
       if (generation.current === requestGeneration) setBusy(false);
+    }
+  };
+  const deleteStaff = async ({ user_id, nama, email }: Staff) => {
+    if (!isAdmin || !user_id || user_id === profile.user_id || busy || staffDeletePending.current) return;
+    if (!window.confirm(`Hapus akun ${nama} (${email}) secara permanen? Tindakan ini tidak bisa dibatalkan.`)) return;
+
+    const requestGeneration = generation.current;
+    staffDeletePending.current = true;
+    setDeletingStaff(true);
+    setError("");
+    setNotice("");
+    try {
+      await api(`/api/staff/${encodeURIComponent(user_id)}`, { method: "DELETE" });
+      if (generation.current !== requestGeneration) return;
+      setStaff((accounts) => accounts.filter((account) => account.user_id !== user_id));
+      setAssignments((items) => items.filter((item) => item.user_id !== user_id));
+      setNotice(`Akun ${nama} (${email}) berhasil dihapus.`);
+      await load();
+    } catch (e) {
+      if (generation.current === requestGeneration)
+        setError(e instanceof Error ? e.message : "Akun belum dapat dihapus. Silakan coba lagi.");
+    } finally {
+      if (generation.current === requestGeneration) {
+        staffDeletePending.current = false;
+        setDeletingStaff(false);
+      }
     }
   };
   const roomName = (id: string) =>
@@ -1080,6 +1110,17 @@ function App() {
                               >
                                 Ubah
                               </button>
+                              {u.user_id !== profile.user_id && (
+                                <button
+                                  type="button"
+                                  className="text-button danger-text"
+                                  aria-label={`Hapus akun ${u.email}`}
+                                  disabled={busy || deletingStaff}
+                                  onClick={() => void deleteStaff(u)}
+                                >
+                                  Hapus akun
+                                </button>
+                              )}
                             </td>
                           </tr>
                         ))}

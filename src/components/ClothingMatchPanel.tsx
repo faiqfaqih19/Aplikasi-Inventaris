@@ -23,7 +23,7 @@ type Props = {
   api: <T>(path: string, options?: RequestInit) => Promise<T>;
   disabled?: boolean;
   onBusy: (busy: boolean) => void;
-  onDone: (categoryName: string) => Promise<void> | void;
+  onDone: (categoryName: string, createdCategoryId?: string) => Promise<void> | void;
 };
 
 const box = "rounded-xl border border-[#e2e8f0] bg-[#f8f9fa] p-3.5 space-y-3";
@@ -39,6 +39,7 @@ export function ClothingMatchPanel({ studentId, photo, categories, api, disabled
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const active = categories.filter((c) => c.aktif);
+  const selected = active.find(c => c.id === kategoriId);
 
   const run = async (next: Phase, job: () => Promise<void>) => {
     setError("");
@@ -78,12 +79,12 @@ export function ClothingMatchPanel({ studentId, photo, categories, api, disabled
   });
 
   const create = () => run("create", async () => {
-    if (!active.some((c) => c.id === kategoriId)) throw new Error("Pilih kategori pakaian terlebih dahulu.");
+    if (!selected) throw new Error("Pilih kategori pakaian terlebih dahulu.");
     await api("/api/clothing-match/commit", {
       method: "POST",
       body: JSON.stringify({ staging_id: stagingId, mode: "create", kategori_id: kategoriId, warna: warna.trim() || null, ciri_khusus: ciri.trim() || null }),
     });
-    await onDone(active.find((c) => c.id === kategoriId)?.nama || "Pakaian");
+    await onDone(selected.nama, selected.id);
   });
 
   const busy = phase === "busy";
@@ -128,9 +129,9 @@ export function ClothingMatchPanel({ studentId, photo, categories, api, disabled
 
       {phase === "create" && (
         <div className="space-y-2.5">
-          <select aria-label="Kategori pakaian baru" value={kategoriId} onChange={(e) => setKategoriId(e.target.value)}
+          <select aria-label="Kategori pakaian baru" value={selected?.id ?? ""} onChange={(e) => setKategoriId(e.target.value)}
             className="w-full min-h-[44px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm">
-            <option value="">{active.length ? "Pilih kategori pakaian" : "Belum ada kategori aktif"}</option>
+            <option value="">{active.length ? "Pilih kategori pakaian" : "Tidak ada kategori tersedia"}</option>
             {active.map((c) => <option key={c.id} value={c.id}>{c.nama}{c.batas_jumlah !== undefined ? ` (${formatCategoryLimit(c.nama, c.batas_jumlah)})` : ""}</option>)}
           </select>
           <input aria-label="Warna pakaian baru" maxLength={40} value={warna} onChange={(e) => setWarna(e.target.value)} placeholder="Warna (opsional)"
@@ -139,7 +140,7 @@ export function ClothingMatchPanel({ studentId, photo, categories, api, disabled
             className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm" />
           <div className="flex gap-2">
             {candidates.length > 0 && <button type="button" onClick={() => setPhase("choose")} className={`${btn} border border-[#cbd5e0] bg-white`}>Kembali</button>}
-            <button type="button" disabled={disabled} onClick={() => void create()} className={`${btn} flex-1 bg-[#38b2ac] text-white`}>Buat Pakaian Baru &amp; Simpan Foto</button>
+            <button type="button" disabled={disabled || !selected} onClick={() => void create()} className={`${btn} flex-1 bg-[#38b2ac] text-white`}>Buat Pakaian Baru &amp; Simpan Foto</button>
           </div>
         </div>
       )}

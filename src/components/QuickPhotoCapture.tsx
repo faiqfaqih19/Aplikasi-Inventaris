@@ -16,6 +16,8 @@ import { formatCategoryLimit } from "../lib/category-limit";
 import { StudentCodeScanner } from "./StudentCodeScanner";
 import { ClothingRules } from "./ClothingRules";
 import { ClothingMatchPanel } from "./ClothingMatchPanel";
+import { countActiveClothing, creationCategories } from "./clothing-capacity";
+import type { ClothingItem } from "./StudentGallery";
 
 export type QuickCaptureStudent = {
   id: string;
@@ -61,11 +63,6 @@ export function QuickPhotoCapture({
   onClose,
   onSaved,
 }: QuickPhotoCaptureProps) {
-  const activeCategories = useMemo(
-    () => categories.filter((c) => c.aktif),
-    [categories],
-  );
-
   const roomMap = useMemo(() => {
     const map = new Map<string, QuickCaptureRoom>();
     for (const room of rooms) {
@@ -138,6 +135,34 @@ export function QuickPhotoCapture({
     [students, studentId],
   );
 
+  const [capacity, setCapacity] = useState<{ studentId: string; counts: ReadonlyMap<string, number> | null } | null>(null);
+  const [capacityVersion, setCapacityVersion] = useState(0);
+  const hasLimits = categories.some(c => c.aktif && c.batas_jumlah != null);
+  const currentCapacity = capacity?.studentId === selectedStudent?.id ? capacity : null;
+  const checkingCapacity = hasLimits && Boolean(token) && !currentCapacity;
+  const available = creationCategories(categories, currentCapacity?.counts ?? null);
+  const selectedCategory = available.find(c => c.id === kategoriId);
+
+  useEffect(() => {
+    if (!selectedStudent || !token || !hasLimits) return;
+    const id = selectedStudent.id;
+    let active = true;
+    void api<ClothingItem[]>(`/api/pakaian?santri_id=${encodeURIComponent(id)}&status=aktif`).then(
+      items => { if (active) setCapacity({ studentId: id, counts: countActiveClothing(items) }); },
+      () => { if (active) setCapacity({ studentId: id, counts: null }); },
+    );
+    return () => { active = false; };
+  }, [api, token, selectedStudent?.id, hasLimits, capacityVersion]);
+
+  const markCreated = (id: string, categoryId: string) => {
+    setCapacity(current => {
+      if (current?.studentId !== id || !current.counts) return current;
+      const counts = new Map(current.counts);
+      counts.set(categoryId, (counts.get(categoryId) ?? 0) + 1);
+      return { studentId: id, counts };
+    });
+  };
+
   const clearPhoto = () => {
     photoRequest.current += 1;
     setCompressing(false);
@@ -147,6 +172,7 @@ export function QuickPhotoCapture({
   const handleStudentChange = (nextStudentId: string) => {
     if (nextStudentId === studentId) return;
     setStudentId(nextStudentId);
+    setCapacity(null);
     setShowPhotoInput(false);
     setKategoriId("");
     setWarna("");
@@ -209,7 +235,7 @@ export function QuickPhotoCapture({
       setError("Pilih santri terlebih dahulu sebelum menyimpan.");
       return;
     }
-    if (!activeCategories.some((category) => category.id === kategoriId)) {
+    if (!selectedCategory) {
       setError("Pilih kategori pakaian terlebih dahulu.");
       return;
     }
@@ -236,6 +262,7 @@ export function QuickPhotoCapture({
         }),
       });
 
+      markCreated(studentId, kategoriId);
       setSaveStep("Menyiapkan unggahan foto…");
       const init = await api<{ id: string; upload_url?: string }>("/api/uploads/init", {
         method: "POST",
@@ -271,15 +298,12 @@ export function QuickPhotoCapture({
         body: JSON.stringify({ checksum: compressed.checksum }),
       });
 
-      const categoryName =
-        activeCategories.find((c) => c.id === kategoriId)?.nama || "Pakaian";
-
       setSavedSuccess({
         studentId: selectedStudent.id,
         studentName: selectedStudent.nama,
         studentCode: selectedStudent.kode,
         roomName: getRoomName(selectedStudent.kamar_id),
-        categoryName,
+        categoryName: selectedCategory.nama,
       });
 
       await onSaved(selectedStudent.id, false);
@@ -450,7 +474,7 @@ export function QuickPhotoCapture({
           </div>
 
           {!showPhotoInput && (
-            <ClothingRules paged canAdvance={Boolean(selectedStudent)} key={studentId ?? ""} onContinue={() => setShowPhotoInput(true)} categories={categories} />
+            <ClothingRules paged canAdvance={Boolean(selectedStudent)} key={studentId ?? ""} onContinue={() => setShowPhotoInput(true)} categories={categories} reminderKey={selectedStudent ? `staff:${selectedStudent.id}` : undefined} />
           )}
           {selectedStudent && showPhotoInput && <>
           {/* Langkah 2: Kategori Pakaian */}
@@ -462,13 +486,20 @@ export function QuickPhotoCapture({
               required
               autoFocus
               aria-label="Kategori pakaian"
-              value={kategoriId}
+              value={selectedCategory?.id ?? ""}
               onChange={(e) => setKategoriId(e.target.value)}
               className="w-full min-h-[44px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm font-medium text-[#2d3748]"
             >
-              <option value="">{activeCategories.length ? "Pilih kategori pakaian" : "Belum ada kategori aktif"}</option>
-              {activeCategories.map((c) => <option key={c.id} value={c.id}>{c.nama}{c.batas_jumlah !== undefined ? ` (${formatCategoryLimit(c.nama, c.batas_jumlah)})` : ""}</option>)}
+              <option value="">{available.length ? "Pilih kategori pakaian" : checkingCapacity ? "Memeriksa kategori…" : "Tidak ada kategori tersedia"}</option>
+              {available.map((c) => <option key={c.id} value={c.id}>{c.nama}{c.batas_jumlah !== undefined ? ` (${formatCategoryLimit(c.nama, c.batas_jumlah)})` : ""}</option>)}
             </select>
+            {checkingCapacity && <p role="status" className="text-sm">Memeriksa ketersediaan kategori…</p>}
+            {hasLimits && currentCapacity && !currentCapacity.counts && <p role="status" className="text-sm">
+              Batas kategori belum dapat diperiksa. <button type="button" className="text-button" onClick={() => {
+                setCapacity(null);
+                setCapacityVersion(version => version + 1);
+              }}>Coba lagi</button>
+            </p>}
           </div>
 
           {/* Langkah 3: Ambil / Pilih Foto */}
@@ -582,11 +613,12 @@ export function QuickPhotoCapture({
               key={compressed.checksum}
               studentId={selectedStudent.id}
               photo={compressed}
-              categories={categories}
+              categories={available}
               api={api}
               disabled={saving || compressing}
               onBusy={setSaving}
-              onDone={async (categoryName) => {
+              onDone={async (categoryName, createdCategoryId) => {
+                if (createdCategoryId) markCreated(selectedStudent.id, createdCategoryId);
                 setSavedSuccess({
                   studentId: selectedStudent.id,
                   studentName: selectedStudent.nama,
@@ -655,7 +687,7 @@ export function QuickPhotoCapture({
           <div className="pt-2">
             <button
               type="submit"
-              disabled={saving || compressing}
+              disabled={saving || compressing || !selectedCategory}
               className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#38b2ac] hover:bg-[#319795] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
             >
               {saving ? (
