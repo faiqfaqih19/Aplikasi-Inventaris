@@ -22,6 +22,12 @@ export type WaliListView = { status: "idle" | "loading" | "ready" | "error" | "e
 
 type Phase = "idle" | "scanning" | "guide" | "form" | "profile";
 
+const detailFields = [["warna", "Warna", 80], ["motif", "Motif", 120], ["ciri_khusus", "Ciri khusus", 240]] as const;
+type DraftItem = Record<typeof detailFields[number][0], string>;
+type Draft = { amount: string; rows: DraftItem[] };
+const blankItem: DraftItem = { warna: "", motif: "", ciri_khusus: "" };
+const blankDraft: Draft = { amount: "1", rows: [] };
+const maxBatch = 30;
 const categoryFull = (k: WaliKategori) => k.batas_jumlah !== null && k.terisi >= k.batas_jumlah;
 const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 const rescan = "Pindai ulang QR santri untuk melanjutkan.";
@@ -109,11 +115,9 @@ export function WaliEntry({ api }: { api: WaliApi }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [kategoriId, setKategoriId] = useState("");
-  const [warna, setWarna] = useState("");
-  const [motif, setMotif] = useState("");
-  const [ciriKhusus, setCiriKhusus] = useState("");
-  // Satu request_id per formulir: retry memakai id sama agar server tidak mencatat ganda.
-  const requestId = useRef<string>("");
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const attempts = useRef(new Map<string, { signature: string; items: (DraftItem & { request_id: string })[] }>());
+  const saving = useRef(false);
   const stopCamera = useRef<() => void>(() => {});
   const [cameraActive, setCameraActive] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
@@ -128,12 +132,21 @@ export function WaliEntry({ api }: { api: WaliApi }) {
   const categories = grant?.kategori ?? [];
   const available = categories.filter((k) => !categoryFull(k));
   const selected = available.find((k) => k.id === kategoriId);
+  const draft = drafts[kategoriId] ?? blankDraft;
+  const limit = selected?.batas_jumlah;
+  const maxAmount = !selected ? 0 : limit == null ? maxBatch : Math.min(maxBatch, limit - selected.terisi);
+  const amount = Number(draft.amount);
+  const validAmount = Number.isInteger(amount) && amount >= 1 && amount <= maxAmount;
+  const rows = Array.from({ length: validAmount ? amount : 0 }, (_, index) => draft.rows[index] ?? blankItem);
 
   useEffect(() => { heading.current?.focus(); }, [phase]);
 
+  function updateDraft(update: (current: Draft) => Draft) {
+    setDrafts((current) => ({ ...current, [kategoriId]: update(current[kategoriId] ?? blankDraft) }));
+  }
+
   function startForm() {
-    requestId.current = crypto.randomUUID();
-    setKategoriId(available[0]?.id ?? "");
+    setKategoriId(available.some((k) => k.id === kategoriId) ? kategoriId : available[0]?.id ?? "");
     setMessage("");
     setPhase("form");
   }
@@ -144,10 +157,10 @@ export function WaliEntry({ api }: { api: WaliApi }) {
     list.clear();
     setGrant(null);
     setBusy(false);
+    saving.current = false;
+    attempts.current.clear();
     setKategoriId("");
-    setWarna("");
-    setMotif("");
-    setCiriKhusus("");
+    setDrafts({});
     setMessage(text);
     setPhase(text ? "idle" : "scanning");
   };
@@ -238,24 +251,31 @@ export function WaliEntry({ api }: { api: WaliApi }) {
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!grant || busy || !selected) return;
-    if (Date.now() >= deadline.current) { backToScan(rescan); return; }
+    if (!grant || saving.current || !selected || !validAmount) return;
+    if (Date.now() >= deadline.current || list.get().status === "expired") { backToScan(rescan); return; }
     const requestGeneration = generation.current;
+    saving.current = true;
     setBusy(true);
     setMessage("");
     try {
-      const saved = await api<{ kategori_id: string }>("/api/wali/input", json({
-        grant: grant.grant,
-        request_id: requestId.current,
-        kategori_id: selected.id,
-        warna,
-        motif,
-        ciri_khusus: ciriKhusus,
-      }));
+      const signature = JSON.stringify(rows);
+      const previous = attempts.current.get(selected.id);
+      // ponytail: simpan percobaan terakhir per kategori untuk retry selama grant aktif.
+      const items = previous?.signature === signature ? previous.items : rows.map((row) => ({ request_id: crypto.randomUUID(), ...row }));
+      attempts.current.set(selected.id, { signature, items });
+      const { count } = await api<{ count: number }>("/api/wali/input", json({ grant: grant.grant, kategori_id: selected.id, items }));
       if (requestGeneration !== generation.current) return;
-      setGrant({ ...grant, kategori: categories.map((k) => k.id === saved.kategori_id ? { ...k, terisi: k.terisi + 1 } : k) });
-      showProfile();
-      setMessage("Pakaian tercatat.");
+      if (Date.now() >= deadline.current || list.get().status === "expired") { backToScan(rescan); return; }
+      if (count !== items.length) throw new Error("Jumlah pakaian belum dapat dikonfirmasi. Coba lagi.");
+      attempts.current.delete(selected.id);
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[selected.id];
+        return next;
+      });
+      setGrant({ ...grant, kategori: categories.map((k) => k.id === selected.id ? { ...k, terisi: k.terisi + count } : k) });
+      setPhase("profile");
+      setMessage(`${count} pakaian tercatat.`);
       void list.load(grant.grant);
     } catch (error) {
       if (requestGeneration !== generation.current) return;
@@ -263,16 +283,11 @@ export function WaliEntry({ api }: { api: WaliApi }) {
       if (text === rescan) backToScan(text);
       else setMessage(text);
     } finally {
-      if (requestGeneration === generation.current) setBusy(false);
+      if (requestGeneration === generation.current) {
+        saving.current = false;
+        setBusy(false);
+      }
     }
-  }
-
-  function showProfile() {
-    setWarna("");
-    setMotif("");
-    setCiriKhusus("");
-    setMessage("");
-    setPhase("profile");
   }
 
   if (grant && view.status !== "expired") {
@@ -309,10 +324,10 @@ export function WaliEntry({ api }: { api: WaliApi }) {
         </>}
         {phase === "form" && (
           <form className="card space-y-4" onSubmit={save} aria-busy={busy}>
-            <p>Catat satu pakaian, lalu pilih Tambah pakaian di profil untuk mencatat item berikutnya.</p>
-            <fieldset disabled={busy} className="min-w-0 space-y-3">
+            <p>Pilih satu kategori dan jumlah pakaian, lalu isi detail setiap item.</p>
+            <fieldset disabled={busy} className="min-w-0 space-y-4">
               <label className="block space-y-1"><span className="font-medium">Kategori pakaian</span>
-                <select className={inputClass} required value={kategoriId} onChange={(e) => setKategoriId(e.target.value)}>
+                <select className={inputClass} required value={kategoriId} onChange={(e) => { setKategoriId(e.target.value); setMessage(""); }}>
                   <option value="" disabled>Pilih kategori</option>
                   {available.map((k) => <option key={k.id} value={k.id}>
                     {k.nama} — {formatCategoryLimit(k.nama, k.batas_jumlah)}{k.batas_jumlah !== null ? ` (${k.terisi} tercatat)` : ""}
@@ -320,22 +335,38 @@ export function WaliEntry({ api }: { api: WaliApi }) {
                 </select>
               </label>
               {!available.length && <p className="text-sm text-slate-600">Tidak ada kategori yang tersedia untuk ditambah.</p>}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block space-y-1"><span className="font-medium">Warna</span>
-                  <input className={inputClass} value={warna} maxLength={80} onChange={(e) => setWarna(e.target.value)} />
+              {selected && <>
+                <label className="block space-y-1"><span className="font-medium">Jumlah pakaian</span>
+                  <input className={inputClass} type="number" inputMode="numeric" min={1} max={maxAmount} step={1} required
+                    aria-describedby={`${entryId}-amount`} value={draft.amount}
+                    onChange={(e) => { const amount = e.target.value; updateDraft((current) => ({ ...current, amount })); }} />
                 </label>
-                <label className="block space-y-1"><span className="font-medium">Motif</span>
-                  <input className={inputClass} value={motif} maxLength={120} onChange={(e) => setMotif(e.target.value)} />
-                </label>
-              </div>
-              <label className="block space-y-1"><span className="font-medium">Ciri khusus</span>
-                <input className={inputClass} value={ciriKhusus} maxLength={240} onChange={(e) => setCiriKhusus(e.target.value)} />
-              </label>
+                <p id={`${entryId}-amount`} className={`text-sm ${validAmount ? "text-slate-600" : "text-red-700"}`}>
+                  {validAmount ? `Maksimal ${maxAmount} pakaian untuk sekali simpan.` : `Masukkan jumlah bulat antara 1 dan ${maxAmount}.`}
+                </p>
+                {rows.map((row, index) => (
+                  <fieldset key={`${kategoriId}:${index}`} className="grid min-w-0 gap-3 rounded-xl border border-line px-3 pb-3 sm:grid-cols-3">
+                    <legend className="px-1 text-sm font-semibold">Pakaian {index + 1}</legend>
+                    {detailFields.map(([field, label, maxLength]) => (
+                      <label key={field} className="block min-w-0 space-y-1"><span className="font-medium">{label}</span>
+                        <input className={inputClass} value={row[field]} maxLength={maxLength} onChange={(e) => {
+                          const value = e.target.value;
+                          updateDraft((current) => {
+                            const next = current.rows.slice();
+                            next[index] = { ...next[index] ?? blankItem, [field]: value };
+                            return { ...current, rows: next };
+                          });
+                        }} />
+                      </label>
+                    ))}
+                  </fieldset>
+                ))}
+              </>}
             </fieldset>
             <p role="alert" className={message ? "text-sm text-red-700" : "sr-only"}>{message}</p>
             <div className="flex flex-wrap gap-2">
-              <button className="button primary" type="submit" disabled={busy || !selected}>{busy ? "Menyimpan…" : "Simpan"}</button>
-              <button className="button secondary" type="button" disabled={busy} onClick={() => { showProfile(); void list.load(grant.grant); }}>Kembali ke profil</button>
+              <button className="button primary" type="submit" disabled={busy || !selected}>{busy ? "Menyimpan…" : validAmount && selected ? `Simpan ${amount} ${selected.nama.toLocaleLowerCase("id")}` : "Simpan"}</button>
+              <button className="button secondary" type="button" disabled={busy} onClick={() => { setPhase("profile"); setMessage(""); void list.load(grant.grant); }}>Kembali ke profil</button>
             </div>
           </form>
         )}

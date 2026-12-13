@@ -51,16 +51,37 @@ export function parseListBody(body: Record<string, unknown>): string {
   return parseGrant(body.grant);
 }
 
-export function parseInputBody(body: Record<string, unknown>) {
-  onlyKeys(body, ["grant", "request_id", "kategori_id", "warna", "motif", "ciri_khusus"]);
+const itemKeys = ["request_id", "warna", "motif", "ciri_khusus"];
+
+function parseItem(body: Record<string, unknown>) {
   return {
-    grant: parseGrant(body.grant),
     request_id: fieldUuid(body.request_id),
-    kategori_id: fieldUuid(body.kategori_id),
     warna: optional(body.warna, 80, "Warna"),
     motif: optional(body.motif, 120, "Motif"),
     ciri_khusus: optional(body.ciri_khusus, 240, "Ciri khusus"),
   };
+}
+
+export function parseInputBody(body: Record<string, unknown>) {
+  onlyKeys(body, ["grant", "kategori_id", ...itemKeys]);
+  return { grant: parseGrant(body.grant), kategori_id: fieldUuid(body.kategori_id), ...parseItem(body) };
+}
+
+function parseBatchBody(body: Record<string, unknown>) {
+  onlyKeys(body, ["grant", "kategori_id", "items"]);
+  if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 30) {
+    throw new HttpError(400, "Kirim 1 sampai 30 pakaian per permintaan.");
+  }
+  const items = body.items.map((item: unknown) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw new HttpError(400, "Data pakaian tidak valid.");
+    const fields = item as Record<string, unknown>;
+    onlyKeys(fields, itemKeys);
+    return parseItem(fields);
+  });
+  if (new Set(items.map(({ request_id }) => request_id)).size !== items.length) {
+    throw new HttpError(400, "ID permintaan pakaian harus berbeda.");
+  }
+  return { grant: parseGrant(body.grant), kategori_id: fieldUuid(body.kategori_id), items };
 }
 
 // Pesan P-series berasal dari fungsi SQL kita sendiri (kalimat Indonesia), bukan dari detail internal DB.
@@ -139,20 +160,25 @@ export async function phaseWali(request: Request, pathname: string, env: PhaseOn
       return respond(data);
     }
 
-    const input = parseInputBody(body);
+    const input = Object.hasOwn(body, "items") ? parseBatchBody(body) : parseInputBody(body);
     await limit(db, `input:${profile.user_id}`, 60);
-    const { data, error } = await db.rpc("wali_submit_pakaian", {
+    const args = {
       p_wali_id: profile.user_id,
       p_grant_hash: await hashWaliToken(input.grant),
       p_kategori_id: input.kategori_id,
-      p_request_id: input.request_id,
-      p_warna: input.warna,
-      p_motif: input.motif,
-      p_ciri: input.ciri_khusus,
-    });
+    };
+    const { data, error } = "items" in input
+      ? await db.rpc("wali_submit_pakaian_batch", { ...args, p_items: input.items })
+      : await db.rpc("wali_submit_pakaian", {
+        ...args,
+        p_request_id: input.request_id,
+        p_warna: input.warna,
+        p_motif: input.motif,
+        p_ciri: input.ciri_khusus,
+      });
     dbError(error);
-    const result = data as { replayed: boolean };
-    return respond(result, result.replayed ? 200 : 201);
+    const result = data as { replayed: boolean; count?: number };
+    return respond("items" in input ? { count: result.count } : result, result.replayed ? 200 : 201);
   } catch (error) {
     if (error instanceof HttpError) {
       return error.status === 429 ? Response.json({ error: error.message }, { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": "60" } }) : fail(error.status, error.message);
