@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { authorize, checkDb, fail, HttpError, readBody, respond, type PhaseOneEnv, type Profile } from "./phase-one";
+import { formatCategoryLimitError } from "../src/lib/category-limit";
 import { enqueuePhotoSync } from "./phase-five";
 import { analyzeWarna, shrinkForAi } from "./warna-ai";
 
@@ -120,7 +121,7 @@ function checkMatchDb(error: { code?: string; message: string } | null): void {
   if (!error) return;
   const status: Record<string, number> = { "42501": 403, P0001: 409, P0002: 404, "22023": 400 };
   const code = error.code ?? "";
-  if (code in status) throw new HttpError(status[code], error.message);
+  if (code in status) throw new HttpError(status[code], formatCategoryLimitError(error.message));
   checkDb(error as Parameters<typeof checkDb>[0]);
 }
 

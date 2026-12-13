@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { BookOpen } from "lucide-react";
+import { formatCategoryLimit } from "../lib/category-limit";
 import "./ClothingRules.css";
 
 const ketentuanBusana = [
@@ -19,7 +20,7 @@ const ketentuanPakaian = [
   "Tetap berpakaian sopan di dalam kamar.",
   "Melepas pakaian (baju, rok, jilbab, mukena) di dalam kamar, tidak boleh di luar kamar atau sambil berjalan.",
   "Memakai celana panjang ketika tidur dan untuk dalaman ketika memakai jubah atau rok.",
-  "Santri hanya diperbolehkan untuk membawa pakaian ke pesantren sesuai dengan jumlah yang ditentukan. Jika hendak menukarnya dengan pakaian lain dari rumah, maka diperbolehkan dengan izin kepada musyrifah kamar masing-masing. (Terkait ketentuan jumlah pakaian dapat dilihat di buku panduan masuk santri baru).",
+  "Santri hanya diperbolehkan untuk membawa pakaian ke pesantren sesuai dengan jumlah yang ditentukan untuk tiap kategori. Jumlah seragam sekolah menyesuaikan kebutuhan. Jika hendak menukarnya dengan pakaian lain dari rumah, maka diperbolehkan dengan izin kepada musyrifah kamar masing-masing. (Terkait ketentuan jumlah pakaian dapat dilihat di buku panduan masuk santri baru).",
   "Santri tidak diperbolehkan meminjam pakaian teman kecuali dengan alasan yang dapat diterima dan diberikan izin oleh musyrifah kamar.",
   "Santri tidak diperbolehkan menggunakan make up, parfum dan wewangian sejenis lainnya (termasuk hand & body lotion / hair serum yang wanginya cukup menyengat).",
   "Santri tidak diperbolehkan menggunakan produk 'men' yang ditujukan untuk laki-laki.",
@@ -46,7 +47,7 @@ export function ClothingRules({ onContinue, categories = [], paged = false, canA
   const limits = categories.filter(c => c.aktif !== false && c.batas_jumlah !== undefined);
   const remainingRules = ketentuanPakaian.map((text, index) => <li key={text}>{text}
             {index === 3 && limits.length > 0 && <details><summary>Lihat batas per kategori</summary>
-              <dl>{limits.map(c => <div key={c.nama}><dt>{c.nama}</dt><dd>{c.batas_jumlah ?? "Tanpa batas"}</dd></div>)}</dl>
+              <dl>{limits.map(c => <div key={c.nama}><dt>{c.nama}</dt><dd>{formatCategoryLimit(c.nama, c.batas_jumlah ?? null)}</dd></div>)}</dl>
             </details>}
           </li>);
   if (paged) {

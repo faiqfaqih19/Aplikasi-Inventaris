@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AlertCircle, CheckCircle2, Link2, Loader2 } from "lucide-react";
+import { formatCategoryLimit } from "../lib/category-limit";
 import type { CompressedPhoto } from "../lib/image";
 
 // Pencocokan foto dengan catatan teks wali. Opsional: tombol Simpan Foto biasa tetap berfungsi
@@ -13,7 +14,7 @@ type Analyze = {
   candidate?: MatchCandidate | null;
 };
 type Phase = "idle" | "busy" | "choose" | "create" | "error";
-type Category = { id: string; nama: string; aktif: boolean };
+type Category = { id: string; nama: string; aktif: boolean; batas_jumlah?: number | null };
 
 type Props = {
   studentId: string;
@@ -130,7 +131,7 @@ export function ClothingMatchPanel({ studentId, photo, categories, api, disabled
           <select aria-label="Kategori pakaian baru" value={kategoriId} onChange={(e) => setKategoriId(e.target.value)}
             className="w-full min-h-[44px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm">
             <option value="">{active.length ? "Pilih kategori pakaian" : "Belum ada kategori aktif"}</option>
-            {active.map((c) => <option key={c.id} value={c.id}>{c.nama}</option>)}
+            {active.map((c) => <option key={c.id} value={c.id}>{c.nama}{c.batas_jumlah !== undefined ? ` (${formatCategoryLimit(c.nama, c.batas_jumlah)})` : ""}</option>)}
           </select>
           <input aria-label="Warna pakaian baru" maxLength={40} value={warna} onChange={(e) => setWarna(e.target.value)} placeholder="Warna (opsional)"
             className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm" />

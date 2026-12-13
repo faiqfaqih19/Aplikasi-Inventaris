@@ -24,6 +24,8 @@ const fixture = {
     { id: 'shirt', nama: 'Kemeja', aktif: true, batas_jumlah: 9 },
     { id: 'skirt', nama: 'Rok', aktif: true, batas_jumlah: 4 },
     { id: 'socks', nama: 'Kaos Kaki', aktif: true, batas_jumlah: null },
+    { id: 'shoes', nama: 'Sepatu', aktif: true, batas_jumlah: 1 },
+    { id: 'uniform', nama: 'Seragam Sekolah', aktif: true, batas_jumlah: null },
     { id: 'inactive', nama: 'Kategori Nonaktif', aktif: false, batas_jumlah: 2 },
   ],
 };
@@ -267,7 +269,7 @@ async function browserFlow(fixture) {
   check(summary.parentElement.open, 'Rincian batas kategori harus bisa dibuka');
   const shownLimits = [...summary.parentElement.querySelectorAll('dt')]
     .map(el => [el.textContent, el.nextElementSibling?.textContent]);
-  check(JSON.stringify(shownLimits) === JSON.stringify([['Kemeja', '9'], ['Rok', '4'], ['Kaos Kaki', 'Tanpa batas']]),
+  check(JSON.stringify(shownLimits) === JSON.stringify([['Kemeja', '9'], ['Rok', '4'], ['Kaos Kaki', 'Tanpa batas'], ['Sepatu', '1 pasang'], ['Seragam Sekolah', 'Menyesuaikan']]),
     `Batas kategori aktif salah: ${JSON.stringify(shownLimits)}`);
   click(back());
   assertStep(2);
@@ -279,6 +281,8 @@ async function browserFlow(fixture) {
     'Kode persis dengan huruf kecil harus memilih santri dalam kamar dan mengaktifkan Selanjutnya');
   completeGuide();
   check(!category().value, 'Lanjut harus membuka input tanpa memilih kategori');
+  check([...category().options].find(el => el.value === 'shoes')?.text === 'Sepatu (1 pasang)', 'Label sandal/sepatu di formulir');
+  check([...category().options].find(el => el.value === 'uniform')?.text === 'Seragam Sekolah (Menyesuaikan)', 'Label seragam sekolah di formulir');
   check(document.activeElement === category(), 'Lanjut harus memindahkan fokus ke kategori');
   const camera = find('input[capture="environment"]');
   const optional = [...document.querySelectorAll('summary')].find(el => el.textContent === 'Detail tambahan (opsional)');

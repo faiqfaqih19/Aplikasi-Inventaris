@@ -78,6 +78,8 @@ test("wali -> pindai -> input teks -> foto musyrifah menempel otomatis", async (
       const legacy = await call("POST", "/api/wali/scan", waliEmail, { qr: santriKode });
       assert.equal(legacy.status, 200, JSON.stringify(legacy.body));
       assert.equal(legacy.body.data.santri.nama, "Uji Wali E2E");
+      assert.equal(legacy.body.data.santri.kode, santriKode);
+      assert.equal(legacy.body.data.santri.kamar, k01.nama);
       assert.equal((await call("POST", "/api/wali/scan", waliEmail, { qr: "T-9999" })).status, 404);
       assert.equal((await call("POST", "/api/wali/scan", waliEmail, { qr: created.santri })).status, 400);
       assert.equal((await call("POST", "/api/wali/scan", waliEmail, { qr: "t-0001" })).status, 400);
@@ -89,6 +91,8 @@ test("wali -> pindai -> input teks -> foto musyrifah menempel otomatis", async (
       assert.equal(scan.status, 200, JSON.stringify(scan.body));
       grant = scan.body.data.grant;
       assert.equal(scan.body.data.santri.nama, "Uji Wali E2E");
+      assert.equal(scan.body.data.santri.kode, santriKode);
+      assert.equal(scan.body.data.santri.kamar, k01.nama);
       assert.ok(scan.body.data.kategori.length > 0);
       assert.equal(JSON.stringify(scan.body).includes(created.santri), false, "ID santri tidak boleh bocor ke wali");
     });

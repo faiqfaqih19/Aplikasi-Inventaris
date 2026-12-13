@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { formatCategoryLimit } from "../lib/category-limit";
 import { ClothingRules } from "./ClothingRules";
 import { QrCode } from "lucide-react";
 import { compressPhotoToWebp, formatBytes, type CompressedPhoto } from "../lib/image";
@@ -702,7 +703,7 @@ export function StudentGallery({
                     <option value="">Pilih kategori</option>
                     {activeCategories.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.nama}
+                        {c.nama}{c.batas_jumlah !== undefined ? ` (${formatCategoryLimit(c.nama, c.batas_jumlah)})` : ""}
                       </option>
                     ))}
                   </select>

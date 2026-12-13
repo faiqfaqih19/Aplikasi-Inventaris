@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { compressPhotoToWebp, type CompressedPhoto } from "../lib/image";
+import { formatCategoryLimit } from "../lib/category-limit";
 import { StudentCodeScanner } from "./StudentCodeScanner";
 import { ClothingRules } from "./ClothingRules";
 import { ClothingMatchPanel } from "./ClothingMatchPanel";
@@ -466,7 +467,7 @@ export function QuickPhotoCapture({
               className="w-full min-h-[44px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm font-medium text-[#2d3748]"
             >
               <option value="">{activeCategories.length ? "Pilih kategori pakaian" : "Belum ada kategori aktif"}</option>
-              {activeCategories.map((c) => <option key={c.id} value={c.id}>{c.nama}</option>)}
+              {activeCategories.map((c) => <option key={c.id} value={c.id}>{c.nama}{c.batas_jumlah !== undefined ? ` (${formatCategoryLimit(c.nama, c.batas_jumlah)})` : ""}</option>)}
             </select>
           </div>
 

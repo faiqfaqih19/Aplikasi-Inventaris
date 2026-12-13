@@ -192,6 +192,8 @@ export function checkDb(error: PostgrestError | null): void {
       throw new HttpError(409, "Data dengan kode, nama, atau penugasan yang sama sudah ada.");
     case "23503":
       throw new HttpError(409, "Data terkait tidak ditemukan atau sedang digunakan.");
+    case "PT409":
+      throw new HttpError(409, error.message);
     case "P0001":
       throw new HttpError(409, "Perubahan tidak dapat dilakukan karena aturan data terkait.");
     case "22001":

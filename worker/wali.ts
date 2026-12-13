@@ -1,5 +1,7 @@
 import { authorize, checkDb, createServiceDb, fail, fieldUuid, HttpError, readBody, respond, type PhaseOneEnv } from "./phase-one";
 
+import { formatCategoryLimitError } from "../src/lib/category-limit";
+
 const qrPrefix = "WQ1-";
 const grantPrefix = "WG1-";
 const grantTtlSeconds = 600;
@@ -68,7 +70,8 @@ function dbError(error: { code?: string; message: string } | null): void {
     case "P0002": throw new HttpError(404, error.message);
     case "28000":
     case "42501": throw new HttpError(403, error.message);
-    case "P0001": throw new HttpError(409, error.message);
+    case "PT409":
+    case "P0001": throw new HttpError(409, formatCategoryLimitError(error.message));
     case "22023": throw new HttpError(400, error.message);
     case "23505": throw new HttpError(409, "Permintaan sedang diproses. Coba lagi.");
   }
