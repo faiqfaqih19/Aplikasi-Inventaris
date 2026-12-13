@@ -57,7 +57,7 @@ const QUICK_KEYS = Object.keys(QUICK_FILTERS) as QuickFilter[];
 const STATUS_KEYS = Object.keys(PENDATAAN_STATUS_LABEL) as PendataanStatus[];
 const collator = new Intl.Collator("id-ID", { numeric: true, sensitivity: "base" });
 const dateFormatter = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" });
-const fieldClass = "w-full rounded-box border border-line bg-page px-3 py-2 text-sm text-ink";
+const fieldClass = "w-full rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3 py-2 text-sm text-ink";
 const printEscapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
 function escapeHtml(value: string | number) {
@@ -209,7 +209,7 @@ export function DatabaseSmartTable({
       <div className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-base font-semibold">
-            <Filter aria-hidden="true" size={18} className="text-teal-400" /> Data santri
+            <Filter aria-hidden="true" size={18} className="text-[color:var(--inv-lagoon)]" /> Data santri
           </h2>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="button secondary" disabled={exportingDataset !== null}
@@ -259,7 +259,7 @@ export function DatabaseSmartTable({
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter cepat">
           {QUICK_KEYS.map((key) => (
             <button type="button" key={key} aria-pressed={quickFilter === key} onClick={() => setQuickFilter(key)}
-              className={`rounded-full border px-3 py-1.5 text-sm ${quickFilter === key ? "border-teal-300 bg-teal-300/20 font-semibold text-ink" : "border-line text-muted hover:text-ink"}`}>
+              className={`rounded-full border px-3 py-1.5 text-sm ${quickFilter === key ? "border-[color:var(--inv-lagoon)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] font-semibold text-ink" : "border-[color:var(--inv-mist)] text-muted hover:text-ink"}`}>
               {QUICK_FILTERS[key].label} <span className="ml-1 tabular-nums">{quickCounts[key]}</span>
             </button>
           ))}
@@ -270,10 +270,10 @@ export function DatabaseSmartTable({
         </div>
       </div>
 
-      <div className="overflow-x-auto border-t border-line">
+      <div className="overflow-x-auto border-t border-[color:var(--inv-mist)]">
         <table className="w-full min-w-[68rem] text-left text-sm">
           <caption className="sr-only">Daftar santri dan rekap pendataan pakaian</caption>
-          <thead className="bg-page text-muted">
+          <thead className="bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] text-muted">
             <tr>
               {SORT_COLUMNS.map(({ key, label }) => {
                 const rank = sortRules.findIndex((rule) => rule.key === key);
@@ -295,7 +295,7 @@ export function DatabaseSmartTable({
               <th scope="col" className="px-3 py-3 font-semibold">Aksi</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-[color:var(--inv-mist)]">
             {rows.length === 0 && (
               <tr><td colSpan={SORT_COLUMNS.length + 2} className="px-4 py-10 text-center text-muted">
                 Tidak ada santri yang cocok dengan filter.
@@ -308,10 +308,10 @@ export function DatabaseSmartTable({
               const coverageLabel = `${row.kategori_terisi} / ${categoryTotal} kategori`;
               const note = row.latest_verifikasi?.catatan?.trim();
               return (
-                <tr key={row.id} className="align-top hover:bg-page">
+                <tr key={row.id} className="align-top hover:bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))]">
                   <th scope="row" className="px-3 py-3 font-normal">
                     <div className="flex items-center gap-2.5">
-                      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-300/25 text-xs font-semibold">{initials || "?"}</span>
+                      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-xs font-semibold">{initials || "?"}</span>
                       <div><p className="font-semibold">{row.nama}</p><p className="text-xs text-muted">{row.kode}</p></div>
                     </div>
                   </th>
@@ -336,8 +336,8 @@ export function DatabaseSmartTable({
                   <td className="px-3 py-3">
                     <p className="whitespace-nowrap text-xs tabular-nums">{coverageLabel}</p>
                     <div role="progressbar" aria-label={`Cakupan kategori ${row.nama}`} aria-valuenow={coverage} aria-valuetext={coverageLabel}
-                      className="mt-1.5 h-1.5 min-w-20 overflow-hidden rounded-full bg-line">
-                      <div className="h-full rounded-full bg-teal-300" style={{ width: `${coverage}%` }} />
+                      className="mt-1.5 h-1.5 min-w-20 overflow-hidden rounded-full bg-[color:var(--inv-mist)]">
+                      <div className="h-full rounded-full bg-[color:var(--inv-lagoon)]" style={{ width: `${coverage}%` }} />
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatBytes(row.total_foto_bytes)}</td>

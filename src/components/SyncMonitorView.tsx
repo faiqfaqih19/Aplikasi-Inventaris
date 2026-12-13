@@ -219,9 +219,9 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
       {data && data.drive_configured && (
         <div
           role="status"
-          className="card flex items-start gap-3 border border-teal-300/40 bg-teal-300/10 !py-4 text-ink"
+          className="card flex items-start gap-3 border border-[color:var(--inv-sage)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] !py-4 text-ink"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-box bg-teal-300 text-white">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-box bg-[color:var(--inv-lagoon)] text-[color:var(--inv-cream)]">
             <CloudCheck size={18} strokeWidth={2.2} />
           </span>
           <div className="min-w-0 text-xs leading-relaxed">
@@ -340,8 +340,8 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
                 className={[
                   "rounded-box border px-3 py-1.5 text-xs font-bold transition",
                   active
-                    ? "border-teal-300 bg-teal-300 text-white"
-                    : "border-line bg-white text-subtle hover:border-teal-300 hover:text-ink",
+                    ? "border-[color:var(--inv-lagoon)] bg-[color:var(--inv-lagoon)] text-[color:var(--inv-cream)]"
+                    : "border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] text-subtle hover:border-[color:var(--inv-lagoon)] hover:text-ink",
                 ].join(" ")}
               >
                 {opt.label} ({fmt(opt.count)})
@@ -418,7 +418,7 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
                           ) : job.foto?.drive_file_id ? (
                             <p className="break-all text-subtle">
                               Drive ID:{" "}
-                              <code className="rounded bg-page px-1 py-0.5 text-[11px] text-ink">
+                              <code className="rounded bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-1 py-0.5 text-[11px] text-ink">
                                 {job.foto.drive_file_id}
                               </code>
                             </p>

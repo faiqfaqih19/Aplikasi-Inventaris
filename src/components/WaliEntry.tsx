@@ -64,8 +64,8 @@ function ItemRow({ item }: { item: WaliItem }) {
   const archived = item.status === "diarsipkan";
   const rows: [string, string | null][] = [["Warna", item.warna], ["Motif", item.motif], ["Ciri khusus", item.ciri_khusus]];
   return (
-    <li className={`rounded-lg border border-line p-3 text-sm ${archived ? "bg-slate-50 text-slate-700" : ""}`}>
-      <span className={`mb-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${archived ? "bg-slate-200" : "bg-emerald-100 text-emerald-800"}`}>
+    <li className={`rounded-lg border border-[var(--inv-mist)] p-3 text-sm ${archived ? "bg-[var(--inv-cream)] text-[var(--inv-lagoon)]" : ""}`}>
+      <span className={`mb-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${archived ? "bg-[var(--inv-mist)] text-[var(--inv-lagoon)]" : "bg-[var(--inv-sage)] text-[var(--inv-lagoon)]"}`}>
         {archived ? "Diarsipkan" : "Aktif"}
       </span>
       <dl className="space-y-0.5">
@@ -82,10 +82,10 @@ export function WaliCards({ view, onRetry }: { view: WaliListView; onRetry: () =
   const hasGroups = view.groups.length > 0;
   const count = view.groups.reduce((total, group) => total + group.items.length, 0);
   return (
-    <section aria-labelledby="wali-list-title" className="card space-y-3">
+    <section aria-labelledby="wali-list-title" className="card space-y-3 text-[var(--inv-lagoon)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="wali-list-title" className="text-base font-semibold">Pakaian tercatat</h3>
-        {(view.status === "ready" || hasGroups) && <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-900">{count} item</span>}
+        {(view.status === "ready" || hasGroups) && <span className="rounded-full bg-[var(--inv-blush)] px-3 py-1 text-sm font-semibold text-[var(--inv-lagoon)]">{count} item</span>}
       </div>
       {view.status === "loading" && <p role="status">Memuat pakaian…</p>}
       {view.status === "error" && (
@@ -98,7 +98,7 @@ export function WaliCards({ view, onRetry }: { view: WaliListView; onRetry: () =
       {hasGroups && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {view.groups.map((group) => (
-            <article key={group.kategori_id} className="min-w-0 rounded-xl border border-line p-3">
+            <article key={group.kategori_id} className="min-w-0 rounded-xl border border-[var(--inv-mist)] p-3">
               <h4 className="mb-2 font-semibold">{group.nama}</h4>
               <ul className="space-y-2">{group.items.map((item, index) => <ItemRow key={index} item={item} />)}</ul>
             </article>
@@ -293,7 +293,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
   if (grant && view.status !== "expired") {
     const { nama, kelas, kode, kamar } = grant.santri;
     const identity = [["Kelas", kelas], ["Kode santri", kode], ["Kamar", kamar]];
-    const inputClass = "w-full rounded-lg border border-line bg-white px-3 py-2.5";
+    const inputClass = "w-full rounded-lg border border-[var(--inv-mist)] bg-[var(--inv-cream)] px-3 py-2.5 text-[var(--inv-lagoon)]";
     const scanAgain = <button className="button secondary" type="button" onClick={() => backToScan("")}>
       <ScanLine aria-hidden="true" size={16} /> Pindai QR santri lain
     </button>;
@@ -303,16 +303,16 @@ export function WaliEntry({ api }: { api: WaliApi }) {
           <h2 ref={heading} tabIndex={-1} id="wali-title" className="text-xl font-bold">
             {phase === "guide" ? "Pendataan pakaian santri" : phase === "form" ? "Input pakaian" : "Profil santri"}
           </h2>
-          <div className="flex items-start gap-3 rounded-xl border border-line bg-slate-50 p-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-900">
+          <div className="flex items-start gap-3 rounded-xl border border-[var(--inv-mist)] bg-[var(--inv-cream)] p-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--inv-blush)] text-[var(--inv-lagoon)]">
               <UserRound aria-hidden="true" size={20} />
             </span>
             <div className="min-w-0 break-words">
-              <p className="text-sm text-slate-600">Nama santri</p>
+              <p className="text-sm opacity-80">Nama santri</p>
               <p className="font-semibold">{nama}</p>
               <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
                 {identity.map(([label, value]) => typeof value === "string" && value.trim() && (
-                  <div key={label}><dt className="text-slate-600">{label}</dt><dd className="font-medium">{value}</dd></div>
+                  <div key={label}><dt className="opacity-80">{label}</dt><dd className="font-medium">{value}</dd></div>
                 ))}
               </dl>
             </div>
@@ -334,18 +334,18 @@ export function WaliEntry({ api }: { api: WaliApi }) {
                   </option>)}
                 </select>
               </label>
-              {!available.length && <p className="text-sm text-slate-600">Tidak ada kategori yang tersedia untuk ditambah.</p>}
+              {!available.length && <p className="text-sm opacity-80">Tidak ada kategori yang tersedia untuk ditambah.</p>}
               {selected && <>
                 <label className="block space-y-1"><span className="font-medium">Jumlah pakaian</span>
                   <input className={inputClass} type="number" inputMode="numeric" min={1} max={maxAmount} step={1} required
                     aria-describedby={`${entryId}-amount`} value={draft.amount}
                     onChange={(e) => { const amount = e.target.value; updateDraft((current) => ({ ...current, amount })); }} />
                 </label>
-                <p id={`${entryId}-amount`} className={`text-sm ${validAmount ? "text-slate-600" : "text-red-700"}`}>
+                <p id={`${entryId}-amount`} className={`text-sm ${validAmount ? "opacity-80" : "font-semibold text-[color-mix(in_srgb,var(--inv-rose)_55%,var(--inv-lagoon))]"}`}>
                   {validAmount ? `Maksimal ${maxAmount} pakaian untuk sekali simpan.` : `Masukkan jumlah bulat antara 1 dan ${maxAmount}.`}
                 </p>
                 {rows.map((row, index) => (
-                  <fieldset key={`${kategoriId}:${index}`} className="grid min-w-0 gap-3 rounded-xl border border-line px-3 pb-3 sm:grid-cols-3">
+                  <fieldset key={`${kategoriId}:${index}`} className="grid min-w-0 gap-3 rounded-xl border border-[var(--inv-mist)] px-3 pb-3 sm:grid-cols-3">
                     <legend className="px-1 text-sm font-semibold">Pakaian {index + 1}</legend>
                     {detailFields.map(([field, label, maxLength]) => (
                       <label key={field} className="block min-w-0 space-y-1"><span className="font-medium">{label}</span>
@@ -363,7 +363,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
                 ))}
               </>}
             </fieldset>
-            <p role="alert" className={message ? "text-sm text-red-700" : "sr-only"}>{message}</p>
+            <p role="alert" className={message ? "text-sm font-semibold text-[color-mix(in_srgb,var(--inv-rose)_55%,var(--inv-lagoon))]" : "sr-only"}>{message}</p>
             <div className="flex flex-wrap gap-2">
               <button className="button primary" type="submit" disabled={busy || !selected}>{busy ? "Menyimpan…" : validAmount && selected ? `Simpan ${amount} ${selected.nama.toLocaleLowerCase("id")}` : "Simpan"}</button>
               <button className="button secondary" type="button" disabled={busy} onClick={() => { setPhase("profile"); setMessage(""); void list.load(grant.grant); }}>Kembali ke profil</button>
@@ -371,7 +371,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
           </form>
         )}
         {phase === "profile" && <>
-          <p role="status" className={message ? "rounded-lg bg-emerald-50 p-3 text-emerald-900" : "sr-only"}>{message}</p>
+          <p role="status" className={message ? "rounded-lg bg-[var(--inv-sage)] p-3 text-[var(--inv-lagoon)]" : "sr-only"}>{message}</p>
           <div className="flex flex-wrap gap-2">
             <button className="button primary" type="button" onClick={startForm}><Shirt aria-hidden="true" size={16} /> Tambah pakaian</button>
             {scanAgain}

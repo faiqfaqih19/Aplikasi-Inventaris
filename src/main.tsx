@@ -496,10 +496,10 @@ function App() {
   if (!session || !profile)
     return (
       <main className="login-page">
-        <section className="login-card">
-          <div className="brand-mark">IP</div>
+        <section className="login-card" aria-labelledby="login-title">
+          <div className="brand-mark" aria-hidden="true">IP</div>
           <div className="eyebrow">PENGELOLAAN PONDOK</div>
-          <h1>
+          <h1 id="login-title">
             Inventaris
             <br />
             Pakaian Santri
@@ -539,7 +539,7 @@ function App() {
             Kesulitan masuk? Hubungi admin pondok.
           </div>
         </section>
-        <div className="login-aside">
+        <aside className="login-aside" aria-label="Ringkasan aplikasi">
           <div className="aside-content">
             <div className="eyebrow light">PENDATAAN TERPUSAT</div>
             <h2>
@@ -554,14 +554,14 @@ function App() {
             <div className="aside-rule" />
             <small>Akses sesuai peran dan penugasan.</small>
           </div>
-        </div>
+        </aside>
       </main>
     );
 
   if (profile.role === "wali") return (
-    <main className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
-      <header className="flex items-center justify-between gap-3"><h1 className="text-xl font-bold">{roleLabel(profile.role)}</h1>
-        <button className="button" onClick={signOut}>Keluar</button></header>
+    <main className="mx-auto max-w-6xl space-y-5 p-4 text-[var(--inv-lagoon)] sm:p-6">
+      <header className="flex items-center justify-between gap-3 rounded-xl border border-[var(--inv-mist)] bg-[var(--inv-cream)] px-4 py-3"><h1 className="text-xl font-bold">{roleLabel(profile.role)}</h1>
+        <button className="button secondary" onClick={signOut}>Keluar</button></header>
       <WaliEntry api={api} />
     </main>
   );

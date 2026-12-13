@@ -325,21 +325,21 @@ export function QuickPhotoCapture({
 
   return (
     <section
-      className="card border border-[#e2e8f0] bg-white text-[#2d3748] max-w-xl w-full mx-auto"
+      className="card border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] text-[color:var(--inv-lagoon)] max-w-xl w-full mx-auto"
       aria-label="Input cepat pakaian dan foto santri"
     >
       {scanOpen && <StudentCodeScanner onClose={closeScanner} onResult={scanned} />}
       {/* Header */}
-      <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#e2e8f0]">
+      <div className="flex items-start justify-between gap-3 pb-4 border-b border-[color:var(--inv-mist)]">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="icon-box w-11 h-11 bg-[#4fd1c5] text-white rounded-xl shrink-0">
+          <div className="icon-box w-11 h-11 bg-[color:var(--inv-lagoon)] text-white rounded-xl shrink-0">
             <Camera size={22} />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-bold text-[#2d3748] leading-tight">
+            <h2 className="text-base sm:text-lg font-bold text-[color:var(--inv-lagoon)] leading-tight">
               Tambah Foto Pakaian
             </h2>
-            <p className="text-xs text-[#718096] mt-0.5">
+            <p className="text-xs text-[#465565] mt-0.5">
               Pilih santri, baca panduan, lalu ambil atau pilih foto pakaian.
             </p>
           </div>
@@ -348,7 +348,7 @@ export function QuickPhotoCapture({
           type="button"
           onClick={onClose}
           aria-label="Tutup form input cepat"
-          className="w-10 h-10 rounded-xl border border-[#e2e8f0] bg-white text-[#718096] hover:text-[#2d3748] hover:border-[#cbd5e0] flex items-center justify-center shrink-0 transition-colors"
+          className="w-10 h-10 rounded-xl border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] text-[#465565] hover:text-[color:var(--inv-lagoon)] hover:border-[color:var(--inv-lagoon)] flex items-center justify-center shrink-0 transition-colors"
         >
           <X size={18} />
         </button>
@@ -356,13 +356,13 @@ export function QuickPhotoCapture({
 
       {savedSuccess ? (
         <div className="pt-5 space-y-4" role="status" aria-live="polite">
-          <div className="rounded-xl border border-[#4fd1c5] bg-[#e6fffa] p-4 flex items-start gap-3">
-            <CheckCircle2 size={22} className="text-[#38b2ac] shrink-0 mt-0.5" />
+          <div className="rounded-xl border border-[color:var(--inv-sage)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] p-4 flex items-start gap-3">
+            <CheckCircle2 size={22} className="text-[color:var(--inv-lagoon)] shrink-0 mt-0.5" />
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[#2d3748]">
+              <h3 className="text-sm font-bold text-[color:var(--inv-lagoon)]">
                 Pakaian &amp; foto berhasil disimpan!
               </h3>
-              <p className="text-xs text-[#2d3748]/80 mt-1">
+              <p className="text-xs text-[color:var(--inv-lagoon)]/80 mt-1">
                 <strong>{savedSuccess.categoryName}</strong> untuk{" "}
                 <strong>{savedSuccess.studentName}</strong> ({savedSuccess.studentCode} ·{" "}
                 {savedSuccess.roomName}) sudah masuk ke galeri.
@@ -374,7 +374,7 @@ export function QuickPhotoCapture({
             <button
               type="button"
               onClick={handlePhotoAgainSameStudent}
-              className="min-h-[48px] px-4 py-3 rounded-xl bg-[#4fd1c5] hover:bg-[#38b2ac] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+              className="min-h-[48px] px-4 py-3 rounded-xl bg-[color:var(--inv-lagoon)] hover:bg-[#1f2a34] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors"
             >
               <Camera size={18} />
               <span>Foto Lagi (Santri Sama)</span>
@@ -382,9 +382,9 @@ export function QuickPhotoCapture({
             <button
               type="button"
               onClick={() => void onSaved(savedSuccess.studentId, true)}
-              className="min-h-[48px] px-4 py-3 rounded-xl border border-[#38b2ac] bg-white hover:bg-[#e6fffa] text-[#2d3748] font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+              className="min-h-[48px] px-4 py-3 rounded-xl border border-[color:var(--inv-lagoon)] bg-[color:var(--inv-cream)] hover:bg-[color-mix(in_srgb,var(--inv-blush)_50%,var(--inv-cream))] text-[color:var(--inv-lagoon)] font-bold text-sm flex items-center justify-center gap-2 transition-colors"
             >
-              <Images size={18} className="text-[#38b2ac]" />
+              <Images size={18} className="text-[color:var(--inv-lagoon)]" />
               <span>Lihat Galeri Santri</span>
             </button>
           </div>
@@ -403,12 +403,12 @@ export function QuickPhotoCapture({
           )}
 
           {/* Langkah 1: Filter kamar + Cari + Pilih Santri */}
-          <div className="student-picker space-y-2.5 rounded-xl bg-[#f8f9fa] border border-[#e2e8f0] p-3.5">
+          <div className="student-picker space-y-2.5 rounded-xl bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] border border-[color:var(--inv-mist)] p-3.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#718096]">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#465565]">
                 1. Identitas Santri
               </span>
-              <span className="text-[11px] font-medium text-[#718096]">
+              <span className="text-[11px] font-medium text-[#465565]">
                 {filteredStudents.length} santri tersedia
               </span>
             </div>
@@ -424,7 +424,7 @@ export function QuickPhotoCapture({
                   setSearchQuery("");
                   if (room && selectedStudent?.kamar_id !== room) handleStudentChange("");
                 }}
-                className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm">
+                className="w-full min-h-[42px] rounded-xl border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 py-2 text-sm">
                 <option value="">Semua kamar</option>
                 {rooms.map(room => <option key={room.id} value={room.id}>{room.nama} ({room.kode})</option>)}
               </select>
@@ -441,9 +441,9 @@ export function QuickPhotoCapture({
                     setScanNotice("");
                     setSearchQuery("");
                     handleStudentChange(match?.id ?? "");
-                  }} className="min-w-0 flex-1 rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm" />
+                  }} className="min-w-0 flex-1 rounded-xl border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 py-2 text-sm" />
                 <button ref={scanButton} type="button" aria-label="Pindai kode santri" title="Pindai QR atau barcode santri"
-                  onClick={() => setScanOpen(true)} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-teal-700 text-white hover:bg-teal-800">
+                  onClick={() => setScanOpen(true)} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-[color:var(--inv-lagoon)] text-white hover:bg-[#1f2a34]">
                   <Camera aria-hidden="true" size={20} />
                 </button>
               </div>
@@ -452,7 +452,7 @@ export function QuickPhotoCapture({
             <div>
               <label htmlFor={`${pickerId}-student`} className="block text-xs font-semibold mb-1">Cari dan pilih santri <span aria-hidden="true" className="text-red-500">*</span></label>
               <div className="relative">
-                <Search aria-hidden="true" size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#718096] pointer-events-none" />
+                <Search aria-hidden="true" size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#465565] pointer-events-none" />
                 <input id={`${pickerId}-student`} list={`${pickerId}-options`} aria-label="Pilih santri" required autoComplete="off"
                   placeholder="Nama atau kode santri…" value={selectedStudent ? studentLabel(selectedStudent) : searchQuery}
                   onFocus={e => { if (selectedStudent) e.currentTarget.select(); }}
@@ -464,7 +464,7 @@ export function QuickPhotoCapture({
                     setSearchQuery(match ? "" : text);
                     handleStudentChange(match?.id ?? "");
                   }}
-                  className="w-full min-h-[44px] rounded-xl border border-[#e2e8f0] bg-white pl-9 pr-3 py-2 text-sm" />
+                  className="w-full min-h-[44px] rounded-xl border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] pl-9 pr-3 py-2 text-sm" />
                 <datalist id={`${pickerId}-options`}>
                   {filteredStudents.map(s => <option key={s.id} value={studentLabel(s)} label={`${s.kode} · ${getRoomName(s.kamar_id)}`} />)}
                 </datalist>
@@ -479,7 +479,7 @@ export function QuickPhotoCapture({
           {selectedStudent && showPhotoInput && <>
           {/* Langkah 2: Kategori Pakaian */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#718096] mb-1.5">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#465565] mb-1.5">
               2. Kategori Pakaian <span className="text-red-500">*</span>
             </label>
             <select
@@ -488,7 +488,7 @@ export function QuickPhotoCapture({
               aria-label="Kategori pakaian"
               value={selectedCategory?.id ?? ""}
               onChange={(e) => setKategoriId(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm font-medium text-[#2d3748]"
+              className="w-full min-h-[44px] rounded-xl border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 py-2 text-sm font-medium text-[color:var(--inv-lagoon)]"
             >
               <option value="">{available.length ? "Pilih kategori pakaian" : checkingCapacity ? "Memeriksa kategori…" : "Tidak ada kategori tersedia"}</option>
               {available.map((c) => <option key={c.id} value={c.id}>{c.nama}{c.batas_jumlah !== undefined ? ` (${formatCategoryLimit(c.nama, c.batas_jumlah)})` : ""}</option>)}
@@ -504,13 +504,13 @@ export function QuickPhotoCapture({
 
           {/* Langkah 3: Ambil / Pilih Foto */}
           <div className="space-y-2.5">
-            <span className="block text-xs font-bold uppercase tracking-wider text-[#718096]">
+            <span className="block text-xs font-bold uppercase tracking-wider text-[#465565]">
               3. Foto pakaian <span className="text-red-500">*</span>
             </span>
 
             <div className="grid grid-cols-2 gap-3">
               <label
-                className={`min-h-[54px] px-3 py-2.5 rounded-xl bg-[#4fd1c5] hover:bg-[#38b2ac] text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm ${
+                className={`min-h-[54px] px-3 py-2.5 rounded-xl bg-[color:var(--inv-lagoon)] hover:bg-[#1f2a34] text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm ${
                   compressing || saving ? "opacity-60 pointer-events-none" : ""
                 }`}
               >
@@ -527,11 +527,11 @@ export function QuickPhotoCapture({
               </label>
 
               <label
-                className={`min-h-[54px] px-3 py-2.5 rounded-xl border-2 border-[#4fd1c5] bg-white hover:bg-[#e6fffa] text-[#2d3748] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                className={`min-h-[54px] px-3 py-2.5 rounded-xl border-2 border-[color:var(--inv-lagoon)] bg-[color:var(--inv-cream)] hover:bg-[color-mix(in_srgb,var(--inv-blush)_50%,var(--inv-cream))] text-[color:var(--inv-lagoon)] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors ${
                   compressing || saving ? "opacity-60 pointer-events-none" : ""
                 }`}
               >
-                <FolderOpen size={20} className="text-[#38b2ac]" />
+                <FolderOpen size={20} className="text-[color:var(--inv-lagoon)]" />
                 <span>Pilih Galeri</span>
                 <input
                   type="file"
@@ -544,8 +544,8 @@ export function QuickPhotoCapture({
             </div>
 
             {compressing && (
-              <div className="rounded-xl border border-[#e2e8f0] bg-[#f8f9fa] px-3.5 py-3 flex items-center gap-2.5 text-xs font-medium text-[#718096]">
-                <Loader2 size={16} className="animate-spin text-[#38b2ac]" />
+              <div className="rounded-xl border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3.5 py-3 flex items-center gap-2.5 text-xs font-medium text-[#465565]">
+                <Loader2 size={16} className="animate-spin text-[color:var(--inv-lagoon)]" />
                 <span>Menyiapkan foto…</span>
               </div>
             )}
@@ -555,12 +555,12 @@ export function QuickPhotoCapture({
                 {/* Banner konfirmasi identitas santri agar tidak salah santri */}
                 {selectedStudent ? (
                   <div
-                    className="rounded-xl border border-[#4fd1c5] bg-[#e6fffa] px-3.5 py-2.5 flex items-center gap-2.5"
+                    className="rounded-xl border border-[color:var(--inv-sage)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] px-3.5 py-2.5 flex items-center gap-2.5"
                     role="note"
                   >
-                    <ShieldCheck size={18} className="text-[#38b2ac] shrink-0" />
-                    <div className="min-w-0 text-xs text-[#2d3748]">
-                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#38b2ac]">
+                    <ShieldCheck size={18} className="text-[color:var(--inv-lagoon)] shrink-0" />
+                    <div className="min-w-0 text-xs text-[color:var(--inv-lagoon)]">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[color:var(--inv-lagoon)]">
                         Konfirmasi Santri
                       </span>
                       <strong className="block truncate">
@@ -576,14 +576,14 @@ export function QuickPhotoCapture({
                 )}
 
                 {/* Pratinjau foto + ukuran WebP */}
-                <div className="rounded-xl border border-[#e2e8f0] bg-[#f8f9fa] p-3 flex items-center gap-3">
+                <div className="rounded-xl border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] p-3 flex items-center gap-3">
                   <img
                     src={compressed.previewUrl}
                     alt="Pratinjau foto pakaian"
-                    className="w-20 h-20 rounded-lg object-cover border border-[#e2e8f0] shrink-0 bg-white"
+                    className="w-20 h-20 rounded-lg object-cover border border-[color:var(--inv-mist)] shrink-0 bg-[color:var(--inv-cream)]"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-[#2d3748]">
+                    <p className="text-xs font-bold text-[color:var(--inv-lagoon)]">
                       Foto siap disimpan
                     </p>
                     {compressed.warnings.length > 0 && (
@@ -599,7 +599,7 @@ export function QuickPhotoCapture({
                     onClick={clearPhoto}
                     disabled={saving}
                     aria-label="Hapus foto pratinjau"
-                    className="w-9 h-9 rounded-lg border border-[#e2e8f0] bg-white text-[#718096] hover:text-red-600 hover:border-red-200 flex items-center justify-center shrink-0 transition-colors"
+                    className="w-9 h-9 rounded-lg border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] text-[#465565] hover:text-[#773e48] hover:border-[color:var(--inv-rose)] flex items-center justify-center shrink-0 transition-colors"
                   >
                     <Trash2 size={16} />
                   </button>
@@ -635,7 +635,7 @@ export function QuickPhotoCapture({
             <summary className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold">Detail tambahan (opsional)</summary>
             <div className="space-y-3 px-3 pb-2">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#718096] mb-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#465565] mb-1.5">
                 Warna
               </label>
               <div className="flex flex-wrap gap-2 mb-2">
@@ -648,8 +648,8 @@ export function QuickPhotoCapture({
                       onClick={() => setWarna(active ? "" : c)}
                       className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                         active
-                          ? "bg-[#38b2ac] border-[#38b2ac] text-white"
-                          : "bg-white border-[#e2e8f0] text-[#2d3748] hover:border-[#4fd1c5]"
+                          ? "bg-[color:var(--inv-lagoon)] border-[color:var(--inv-lagoon)] text-white"
+                          : "bg-[color:var(--inv-cream)] border-[color:var(--inv-mist)] text-[color:var(--inv-lagoon)] hover:border-[color:var(--inv-lagoon)]"
                       }`}
                     >
                       {c}
@@ -663,12 +663,12 @@ export function QuickPhotoCapture({
                 maxLength={80}
                 onChange={(e) => setWarna(e.target.value)}
                 placeholder="Atau ketik warna lain (mis. Biru dongker)"
-                className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm text-[#2d3748] placeholder:text-[#a0aec0]"
+                className="w-full min-h-[42px] rounded-xl border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 py-2 text-sm text-[color:var(--inv-lagoon)] placeholder:text-[#5f6e7d]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#2d3748] mb-1">
+              <label className="block text-xs font-semibold text-[color:var(--inv-lagoon)] mb-1">
                 Ciri khusus
               </label>
               <input
@@ -677,7 +677,7 @@ export function QuickPhotoCapture({
                 maxLength={240}
                 onChange={(e) => setCiriKhusus(e.target.value)}
                 placeholder="Contoh: Bordir nama di kerah, kancing putih"
-                className="w-full min-h-[42px] rounded-xl border border-[#e2e8f0] bg-white px-3 py-2 text-sm text-[#2d3748] placeholder:text-[#a0aec0]"
+                className="w-full min-h-[42px] rounded-xl border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 py-2 text-sm text-[color:var(--inv-lagoon)] placeholder:text-[#5f6e7d]"
               />
             </div>
             </div>
@@ -688,7 +688,7 @@ export function QuickPhotoCapture({
             <button
               type="submit"
               disabled={saving || compressing || !selectedCategory}
-              className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#38b2ac] hover:bg-[#319795] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
+              className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[color:var(--inv-lagoon)] hover:bg-[#1f2a34] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
             >
               {saving ? (
                 <>

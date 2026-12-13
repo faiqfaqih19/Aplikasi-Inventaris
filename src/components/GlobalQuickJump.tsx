@@ -119,14 +119,14 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-start justify-center bg-slate-950/45 p-4 pt-[min(12vh,5rem)]"
+      className="fixed inset-0 z-[80] flex items-start justify-center bg-[color-mix(in_srgb,var(--inv-lagoon)_55%,transparent)] p-4 pt-[min(12vh,5rem)]"
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex max-h-[80dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl"
+        className="flex max-h-[80dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] text-[color:var(--inv-lagoon)] shadow-2xl"
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -139,7 +139,7 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
         }}
       >
         <h2 id={titleId} className="sr-only">Pencarian cepat</h2>
-        <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
+        <div className="flex items-center gap-2 border-b border-[color:var(--inv-mist)] px-4 py-3">
           <input
             ref={inputRef}
             role="combobox"
@@ -165,9 +165,9 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
                 select(activeResult);
               }
             }}
-            className="min-w-0 flex-1 rounded-lg px-2 py-2 text-sm focus-visible:outline focus-visible:outline-teal-600"
+            className="min-w-0 flex-1 rounded-lg px-2 py-2 text-sm focus-visible:outline focus-visible:outline-[#773e48]"
           />
-          <button type="button" tabIndex={-1} aria-label="Tutup pencarian cepat" onClick={onClose} className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Esc</button>
+          <button type="button" tabIndex={-1} aria-label="Tutup pencarian cepat" onClick={onClose} className="rounded border border-[color:var(--inv-mist)] px-2 py-1 text-xs text-[#465565] hover:bg-[color-mix(in_srgb,var(--inv-blush)_50%,var(--inv-cream))]">Esc</button>
         </div>
         <div className="min-h-0 overflow-y-auto p-2">
           <div id={listId} role="listbox" aria-label="Hasil pencarian">
@@ -177,7 +177,7 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
               const headingId = `${listId}-${kind}`;
               return (
                 <div key={kind} role="group" aria-labelledby={headingId} className="mb-1">
-                  <div id={headingId} className="px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</div>
+                  <div id={headingId} className="px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[#465565]">{label}</div>
                   {groupResults.map(({ result, index }) => (
                     <div
                       key={result.id}
@@ -187,20 +187,20 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
                       onPointerMove={() => setActiveIndex(index)}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => select(result)}
-                      className={`cursor-pointer rounded-lg px-3 py-2 text-sm ${index === currentIndex ? "bg-teal-50 text-teal-900" : "text-slate-800"}`}
+                      className={`cursor-pointer rounded-lg px-3 py-2 text-sm ${index === currentIndex ? "bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-[color:var(--inv-lagoon)]" : "text-[color:var(--inv-lagoon)]"}`}
                     >
                       <div className="font-medium">{result.label}</div>
-                      {result.description && <div className="text-xs text-slate-600">{result.description}</div>}
+                      {result.description && <div className="text-xs text-[#465565]">{result.description}</div>}
                     </div>
                   ))}
                 </div>
               );
             })}
           </div>
-          {!results.length && <p role="status" className="px-3 py-5 text-sm text-slate-600">Tidak ada hasil.</p>}
+          {!results.length && <p role="status" className="px-3 py-5 text-sm text-[#465565]">Tidak ada hasil.</p>}
         </div>
-        <footer className="border-t border-slate-200 px-4 py-2 text-xs text-slate-600">
-          {categoryInfo && <p role="status" className="mb-1 text-slate-800">{categoryInfo}</p>}
+        <footer className="border-t border-[color:var(--inv-mist)] px-4 py-2 text-xs text-[#465565]">
+          {categoryInfo && <p role="status" className="mb-1 text-[color:var(--inv-lagoon)]">{categoryInfo}</p>}
           <p>↑ ↓ Pilih · Enter Buka · Esc Tutup</p>
         </footer>
       </section>

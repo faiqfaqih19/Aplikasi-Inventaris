@@ -30,8 +30,8 @@ function percent(value: number) {
 function Meter({ value, label }: { value: number; label: string }) {
   return (
     <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}
-      className="h-2 overflow-hidden rounded-full bg-page ring-1 ring-inset ring-line">
-      <div className="h-full rounded-full bg-teal-300" style={{ width: `${value}%` }} />
+      className="h-2 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] ring-1 ring-inset ring-line">
+      <div className="h-full rounded-full bg-[color:var(--inv-lagoon)]" style={{ width: `${value}%` }} />
     </div>
   );
 }
@@ -53,7 +53,7 @@ export function DatabaseHealthView({ overview, onInspectStudent, onFilterRoomInT
         <p className="text-sm text-muted">Skor dimulai dari 100: −10 poin per temuan tinggi dan −4 per temuan sedang. Temuan info tidak mengurangi skor.</p>
         <div role="group" aria-label="Filter prioritas temuan" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <button type="button" aria-pressed={priority === "all"} onClick={() => setPriority("all")}
-            className={`rounded-box border border-line bg-page p-3 text-left ${priority === "all" ? "ring-2 ring-teal-400" : ""}`}>
+            className={`rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] p-3 text-left ${priority === "all" ? "ring-2 ring-[color:var(--inv-lagoon)]" : ""}`}>
             <span className="block text-sm">Semua</span><strong className="text-xl tabular-nums">{overview.anomalies.length}</strong>
           </button>
           {priorities.map(({ key, label, icon: Icon, tone }) => (
@@ -71,7 +71,7 @@ export function DatabaseHealthView({ overview, onInspectStudent, onFilterRoomInT
         {visible.length === 0 ? (
           <p className="flex items-center gap-2 text-sm text-muted"><CheckCircle2 size={16} aria-hidden="true" />Tidak ada temuan untuk filter ini.</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-[color:var(--inv-mist)]">
             {visible.map((anomaly) => {
               const { santri_id: studentId, kamar_id: roomId } = anomaly;
               const style = priorities.find(({ key }) => key === anomaly.severity)!;
@@ -101,7 +101,7 @@ export function DatabaseHealthView({ overview, onInspectStudent, onFilterRoomInT
             {rooms.map((room) => {
               const completion = percent(Math.round(room.completion_pct));
               return (
-                <li key={room.id} className="space-y-3 rounded-box border border-line bg-page p-4">
+                <li key={room.id} className="space-y-3 rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] p-4">
                   <div className="flex items-baseline justify-between gap-2">
                     <h3 className="font-semibold">{room.nama} <span className="text-xs font-normal text-muted">{room.kode}</span></h3>
                     <span className="text-sm font-medium tabular-nums">{completion}%</span>
@@ -226,14 +226,14 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
               {chain.map((table, index) => (
                 <span key={table} className="inline-flex items-center gap-2">
                   {index > 0 && <ArrowRight size={14} className="text-muted" aria-label="terhubung ke" />}
-                  <code className="rounded-box border border-line bg-page px-2 py-1 text-xs sm:text-sm">{table}</code>
+                  <code className="rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-2 py-1 text-xs sm:text-sm">{table}</code>
                 </span>
               ))}
             </li>
           ))}
         </ul>
         <p className="text-xs text-muted">R2 menyimpan berkas foto; snapshot memuat data dan ringkasannya, bukan berkas foto.</p>
-        <div className="rounded-box border border-line bg-page p-3">
+        <div className="rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] p-3">
           <h3 className="flex items-center gap-2 text-sm font-semibold"><Lock size={15} aria-hidden="true" /> Cakupan RLS · {overview.role}</h3>
           <p className="mt-1 text-sm text-muted">{roleScope[overview.role]} Catatan cakupan tiap tabel tersedia pada pemilih tabel.</p>
         </div>
@@ -249,7 +249,7 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
         {tables.length > 0 && (
           <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
             Tabel database
-            <select className="rounded-box border border-line bg-page px-3 py-2 text-ink" value={active.meta ? active.key : ""} onChange={(event) => choose(event.currentTarget.value || "dataset:santri")}>
+            <select className="rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3 py-2 text-ink" value={active.meta ? active.key : ""} onChange={(event) => choose(event.currentTarget.value || "dataset:santri")}>
               <option value="">Pilih tabel…</option>
               {tables.map(({ key, label, meta }) => <option key={key} value={key}>{label} ({meta?.row_count})</option>)}
             </select>
@@ -262,7 +262,7 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
           ))}
         </div>
         {active.meta && (
-          <div className="rounded-box border border-line bg-page p-3 text-sm">
+          <div className="rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] p-3 text-sm">
             <h3 className="font-semibold">{active.meta.label} · {active.meta.row_count} baris</h3>
             <p className="text-muted">{active.meta.description}</p>
             {active.meta.scope_note && <p className="mt-1 text-muted"><strong>Cakupan:</strong> {active.meta.scope_note}</p>}
@@ -272,19 +272,19 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
           <p className="text-sm text-muted">Snapshot hanya menyediakan metadata untuk tabel ini.</p>
         ) : (
           <>
-            <label className="flex items-center gap-2 rounded-box border border-line bg-page px-3 py-2">
+            <label className="flex items-center gap-2 rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3 py-2">
               <Search size={16} className="shrink-0 text-muted" aria-hidden="true" />
               <input type="search" aria-label={`Cari data ${active.label} di semua kolom`} placeholder="Cari di semua kolom…"
                 className="w-full bg-transparent text-sm text-ink" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
             </label>
             <p className="text-sm text-muted" aria-live="polite">{rows.length} dari {active.rows.length} baris snapshot</p>
             {rows.length === 0 ? <p className="text-sm text-muted">{query.trim() ? "Tidak ada hasil yang cocok." : "Belum ada data."}</p> : (
-              <div className="max-h-96 overflow-auto rounded-box border border-line" role="region" aria-label={`Data ${active.label}`} tabIndex={0}>
+              <div className="max-h-96 overflow-auto rounded-box border border-[color:var(--inv-mist)]" role="region" aria-label={`Data ${active.label}`} tabIndex={0}>
                 <table className="w-full text-left text-sm">
-                  <thead className="sticky top-0 bg-page">
+                  <thead className="sticky top-0 bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))]">
                     <tr>{columns.map((column) => <th scope="col" key={column} className="whitespace-nowrap px-3 py-2 font-medium">{column.replace(/_/g, " ")}</th>)}</tr>
                   </thead>
-                  <tbody className="divide-y divide-line">
+                  <tbody className="divide-y divide-[color:var(--inv-mist)]">
                     {rows.map((row, index) => {
                       const studentId = inspectColumn ? row[inspectColumn] : undefined;
                       const nameColumn = inspectColumn === "id" ? "nama" : "santri_nama";

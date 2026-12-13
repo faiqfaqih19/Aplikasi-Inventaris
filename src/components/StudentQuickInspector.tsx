@@ -15,8 +15,8 @@ export type StudentQuickInspectorProps = {
   onDataChanged: () => Promise<void>;
 };
 
-const sectionClass = "space-y-3 border-t border-slate-200 pt-4";
-const buttonClass = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
+const sectionClass = "space-y-3 border-t border-[color:var(--inv-mist)] pt-4";
+const buttonClass = "rounded-lg border border-[color:var(--inv-mist)] px-3 py-2 text-sm font-medium hover:bg-[color-mix(in_srgb,var(--inv-blush)_50%,var(--inv-cream))] disabled:cursor-not-allowed disabled:opacity-50";
 const reviewLabel = { disetujui: "Disetujui", perlu_perbaikan: "Perlu perbaikan" };
 
 function PrivateThumbnail({ foto, token }: { foto: StudentDetailPhoto; token: string | undefined }) {
@@ -59,9 +59,9 @@ function PrivateThumbnail({ foto, token }: { foto: StudentDetailPhoto; token: st
       {url ? (
         <img src={url} alt="Foto pakaian" className="h-24 w-24 rounded-lg object-cover" />
       ) : (
-        <div className="grid h-24 place-items-center rounded-lg bg-slate-100 p-1 text-center text-xs text-slate-600">{placeholder}</div>
+        <div className="grid h-24 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] p-1 text-center text-xs text-[#465565]">{placeholder}</div>
       )}
-      <figcaption className="mt-1 text-xs text-slate-600">{formatBytes(foto.size_bytes)}</figcaption>
+      <figcaption className="mt-1 text-xs text-[#465565]">{formatBytes(foto.size_bytes)}</figcaption>
     </figure>
   );
 }
@@ -158,9 +158,9 @@ function InspectorDrawer({ santriId, token, canRecord, canVerify, api, onClose, 
 
   return (
     <div className="fixed inset-0 z-[70] flex justify-end" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="pointer-events-none absolute inset-0 bg-slate-950/45" aria-hidden="true" />
-      <aside role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex h-full w-full max-w-xl flex-col bg-white text-slate-900 shadow-2xl">
-        <header className="flex items-center justify-between gap-4 border-b border-slate-200 p-4 sm:px-6">
+      <div className="pointer-events-none absolute inset-0 bg-[color-mix(in_srgb,var(--inv-lagoon)_55%,transparent)]" aria-hidden="true" />
+      <aside role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex h-full w-full max-w-xl flex-col bg-[color:var(--inv-cream)] text-[color:var(--inv-lagoon)] shadow-2xl">
+        <header className="flex items-center justify-between gap-4 border-b border-[color:var(--inv-mist)] p-4 sm:px-6">
           <h2 id={titleId} className="text-lg font-semibold">Detail Santri</h2>
           <button ref={closeRef} type="button" onClick={onClose} className={buttonClass}>Tutup</button>
         </header>
@@ -172,17 +172,17 @@ function InspectorDrawer({ santriId, token, canRecord, canVerify, api, onClose, 
             </div>
           )}
           {feedback && <p role={feedback.error ? "alert" : "status"} className={`text-sm ${feedback.error ? "text-rose-700" : "text-teal-800"}`}>{feedback.text}</p>}
-          {!detail && !loadError && <p role="status" className="text-sm text-slate-600">Memuat detail santri…</p>}
+          {!detail && !loadError && <p role="status" className="text-sm text-[#465565]">Memuat detail santri…</p>}
           {detail && (
             <>
               <section className="space-y-3">
                 <h3 className="text-xl font-semibold">{detail.santri.nama}</h3>
                 <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-                  <div><dt className="text-slate-600">Kode</dt><dd>{detail.santri.kode}</dd></div>
-                  <div><dt className="text-slate-600">Kelas</dt><dd>{detail.santri.kelas || "—"}</dd></div>
-                  <div><dt className="text-slate-600">Kamar</dt><dd>{[detail.santri.kamar_kode, detail.santri.kamar_nama].filter(Boolean).join(" · ") || "—"}</dd></div>
-                  <div><dt className="text-slate-600">Status pendataan</dt><dd>{PENDATAAN_STATUS_LABEL[detail.santri.status_pendataan]}</dd></div>
-                  <div><dt className="text-slate-600">Ukuran total foto</dt><dd>{formatBytes(detail.storage_bytes)}</dd></div>
+                  <div><dt className="text-[#465565]">Kode</dt><dd>{detail.santri.kode}</dd></div>
+                  <div><dt className="text-[#465565]">Kelas</dt><dd>{detail.santri.kelas || "—"}</dd></div>
+                  <div><dt className="text-[#465565]">Kamar</dt><dd>{[detail.santri.kamar_kode, detail.santri.kamar_nama].filter(Boolean).join(" · ") || "—"}</dd></div>
+                  <div><dt className="text-[#465565]">Status pendataan</dt><dd>{PENDATAAN_STATUS_LABEL[detail.santri.status_pendataan]}</dd></div>
+                  <div><dt className="text-[#465565]">Ukuran total foto</dt><dd>{formatBytes(detail.storage_bytes)}</dd></div>
                 </dl>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => onOpenFullGallery(santriId)} className={buttonClass}>Buka Galeri Penuh</button>
@@ -202,7 +202,7 @@ function InspectorDrawer({ santriId, token, canRecord, canVerify, api, onClose, 
                     <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void runAction("disetujui"); }}>
                       <label className="block text-sm font-medium">
                         Catatan (wajib jika meminta perbaikan)
-                        <textarea rows={2} value={note} onChange={(event) => setNote(event.target.value)} disabled={busy} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" />
+                        <textarea rows={2} value={note} onChange={(event) => setNote(event.target.value)} disabled={busy} className="mt-1 block w-full rounded-lg border border-[color:var(--inv-mist)] px-3 py-2" />
                       </label>
                       <div className="flex flex-wrap gap-2">
                         <button type="submit" disabled={busy} className={buttonClass}>Setujui</button>
@@ -214,7 +214,7 @@ function InspectorDrawer({ santriId, token, canRecord, canVerify, api, onClose, 
               )}
               <section className={sectionClass}>
                 <h3 className="font-semibold">Checklist Kategori Pakaian</h3>
-                {detail.kategori_checklist.length === 0 ? <p className="text-sm text-slate-600">Belum ada kategori.</p> : (
+                {detail.kategori_checklist.length === 0 ? <p className="text-sm text-[#465565]">Belum ada kategori.</p> : (
                   <ul className="grid gap-2 sm:grid-cols-2">
                     {detail.kategori_checklist.map(({ kategori_id, nama, count }) => (
                       <li key={kategori_id} className={`flex justify-between gap-2 rounded-lg px-3 py-2 text-sm ${count > 0 ? "bg-teal-50 text-teal-900" : "bg-rose-50 text-rose-800"}`}>
@@ -226,17 +226,17 @@ function InspectorDrawer({ santriId, token, canRecord, canVerify, api, onClose, 
               </section>
               <section className={sectionClass}>
                 <h3 className="font-semibold">Daftar Pakaian</h3>
-                {detail.pakaian.length === 0 ? <p className="text-sm text-slate-600">Belum ada pakaian.</p> : (
+                {detail.pakaian.length === 0 ? <p className="text-sm text-[#465565]">Belum ada pakaian.</p> : (
                   <ul className="space-y-2">
                     {detail.pakaian.map((item) => (
-                      <li key={item.id} className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
-                        <div className="flex items-start justify-between gap-2"><p className="font-medium">{item.kategori_nama}</p><span className="text-xs text-slate-600">{item.status === "aktif" ? "Aktif" : "Diarsipkan"}</span></div>
-                        <p className="text-slate-600">{[item.warna, item.motif, item.ciri_khusus].filter(Boolean).join(" · ") || "Tidak ada ciri tambahan."}</p>
+                      <li key={item.id} className="space-y-2 rounded-lg border border-[color:var(--inv-mist)] p-3 text-sm">
+                        <div className="flex items-start justify-between gap-2"><p className="font-medium">{item.kategori_nama}</p><span className="text-xs text-[#465565]">{item.status === "aktif" ? "Aktif" : "Diarsipkan"}</span></div>
+                        <p className="text-[#465565]">{[item.warna, item.motif, item.ciri_khusus].filter(Boolean).join(" · ") || "Tidak ada ciri tambahan."}</p>
                         {item.foto_pakaian.length ? (
                           <div className="flex flex-wrap gap-2">
                             {item.foto_pakaian.map((foto) => <PrivateThumbnail key={`${foto.id}:${foto.status_upload}`} foto={foto} token={token} />)}
                           </div>
-                        ) : <p className="text-xs text-slate-600">Belum ada foto.</p>}
+                        ) : <p className="text-xs text-[#465565]">Belum ada foto.</p>}
                       </li>
                     ))}
                   </ul>
@@ -244,12 +244,12 @@ function InspectorDrawer({ santriId, token, canRecord, canVerify, api, onClose, 
               </section>
               <section className={sectionClass}>
                 <h3 className="font-semibold">Riwayat Verifikasi</h3>
-                {detail.verifikasi.length === 0 ? <p className="text-sm text-slate-600">Belum ada riwayat verifikasi.</p> : (
+                {detail.verifikasi.length === 0 ? <p className="text-sm text-[#465565]">Belum ada riwayat verifikasi.</p> : (
                   <ul className="space-y-2">
                     {detail.verifikasi.map((entry) => (
-                      <li key={entry.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+                      <li key={entry.id} className="rounded-lg border border-[color:var(--inv-mist)] p-3 text-sm">
                         <p className="font-medium">{reviewLabel[entry.status]}</p>
-                        <p className="text-xs text-slate-600">{entry.verifier_nama || "Verifikator tidak diketahui"} · <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString("id-ID")}</time></p>
+                        <p className="text-xs text-[#465565]">{entry.verifier_nama || "Verifikator tidak diketahui"} · <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString("id-ID")}</time></p>
                         {entry.catatan && <p className="mt-1 whitespace-pre-wrap">{entry.catatan}</p>}
                       </li>
                     ))}

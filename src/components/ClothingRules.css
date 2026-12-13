@@ -1,37 +1,40 @@
 .clothing-rules {
-  --rules-accent: #185e50;
+  --rules-accent: color-mix(in srgb, var(--inv-rose) 55%, var(--inv-lagoon));
+  --rules-line: color-mix(in srgb, var(--inv-mist) 60%, var(--inv-cream));
   padding: clamp(1rem, 3vw, 1.6rem);
   min-width: 0;
   overflow-wrap: anywhere;
-  border: 1px solid #cde3dc;
+  border: 1px solid var(--rules-line);
   border-radius: 1rem;
-  background: linear-gradient(160deg, #f0faf6, white 15rem);
-  color: #263c37;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--inv-blush) 22%, var(--inv-cream)), color-mix(in srgb, white 70%, var(--inv-cream)) 15rem);
+  color: var(--inv-lagoon);
   line-height: 1.65;
 }
 .clothing-rules h2, .clothing-rules h3 { font-weight: 700; line-height: 1.3; }
 .clothing-rules h2 { font-size: 1.4rem; margin: .25rem 0; }
 .clothing-rules h3 { font-size: 1.12rem; }
 .clothing-rules__label, .clothing-rules header small { font-size: .8rem; font-weight: 700; color: var(--rules-accent); }
-.clothing-rules header { margin: 1.4rem 0 .8rem; padding: .45rem .8rem; border-inline-start: 3px solid #398a72; background: #eef7f3; }
+.clothing-rules header { margin: 1.4rem 0 .8rem; padding: .45rem .8rem; border-inline-start: 3px solid var(--inv-rose); background: color-mix(in srgb, var(--inv-blush) 30%, var(--inv-cream)); }
 .clothing-rules ol { margin: .5rem 0 1rem; padding-inline-start: 1.8rem; list-style: decimal outside; }
 .clothing-rules ol[type=a] { list-style-type: lower-alpha; }
 .clothing-rules li { margin-block: .45rem; padding-inline-start: .2rem; }
 .clothing-rules li::marker { font-weight: 650; color: var(--rules-accent); }
 .clothing-rules summary { cursor: pointer; color: var(--rules-accent); font-weight: 600; }
 .clothing-rules details { margin-block: .5rem; }
-.clothing-rules dl div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.5rem; border-bottom:1px solid #dbe9e4; }
+.clothing-rules dl div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.5rem; border-bottom:1px solid var(--rules-line); }
 .clothing-rules button { width:100%; margin-top:.5rem; }
 @media (prefers-reduced-motion: no-preference) {
   .clothing-rules header { animation: rules-title-in 300ms ease-out; }
   @keyframes rules-title-in { from { opacity:.7; transform:translateY(4px); } to { opacity:1; transform:none; } }
 }
-.clothing-rules--paged .rules-banner { display:grid; grid-template-columns:auto 1fr; gap:.25rem .65rem; align-items:center; background:#203b54; color:white; border-radius:.8rem; padding:1rem; }
+.clothing-rules--paged .rules-banner { display:grid; grid-template-columns:auto 1fr; gap:.25rem .65rem; align-items:center; background:var(--inv-lagoon); color:var(--inv-cream); border-radius:.8rem; padding:1rem; }
+.clothing-rules--paged .rules-banner small { color: var(--inv-blush); }
 .rules-banner small { text-transform:uppercase; font-weight:700; letter-spacing:.08em; }
 .rules-banner h2, .rules-banner p { grid-column:1 / -1; color:inherit; }
 .rules-banner p { font-size:.9rem; }
-.rules-navigation { display:flex; flex-wrap:wrap; gap:.5rem; border-top:1px solid #dbe9e4; padding-top:.5rem; }
+.rules-navigation { display:flex; flex-wrap:wrap; gap:.5rem; border-top:1px solid var(--rules-line); padding-top:.5rem; }
 .rules-navigation .button { width:auto; flex:1 1 auto; }
+.clothing-rules :focus-visible, .name-tag-reminder :focus-visible { outline: 3px solid var(--rules-accent); outline-offset: 2px; }
 fieldset:has(.clothing-rules--paged:not([data-guide-step="1"])) > .student-picker { display:none; }
 .name-tag-reminder {
   margin: auto;
@@ -39,10 +42,17 @@ fieldset:has(.clothing-rules--paged:not([data-guide-step="1"])) > .student-picke
   max-height: calc(100% - 2rem);
   overflow: auto;
   padding: 1.25rem;
-  border: 1px solid #cde3dc;
+  border: 1px solid var(--inv-mist);
   border-radius: 1rem;
-  background: white;
-  color: #263c37;
+  background: var(--inv-cream);
+  color: var(--inv-lagoon);
 }
 .name-tag-reminder p { margin-block: .75rem; }
-.name-tag-reminder::backdrop { background: rgb(15 23 42 / .6); }
+.name-tag-reminder::backdrop { background: color-mix(in srgb, var(--inv-lagoon) 62%, transparent); }
+@media (prefers-contrast: more) {
+  .clothing-rules { background: var(--inv-cream); border-color: var(--inv-lagoon); }
+  .clothing-rules header { background: var(--inv-cream); border-inline-start-color: var(--inv-lagoon); }
+  .clothing-rules { --rules-accent: var(--inv-lagoon); --rules-line: var(--inv-lagoon); }
+  .name-tag-reminder { border-color: var(--inv-lagoon); }
+  .name-tag-reminder::backdrop { background: var(--inv-lagoon); }
+}

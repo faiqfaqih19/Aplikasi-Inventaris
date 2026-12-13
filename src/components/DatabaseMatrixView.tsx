@@ -9,7 +9,7 @@ export type DatabaseMatrixViewProps = {
   exporting: boolean;
 };
 
-const controlClass = "w-full rounded-box border border-line bg-white px-3 py-2 text-sm text-ink";
+const controlClass = "w-full rounded-box border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 py-2 text-sm text-ink";
 const countClass = "inline-flex min-w-9 items-center justify-center rounded-box px-2 py-1 text-sm tabular-nums";
 
 export function DatabaseMatrixView({
@@ -103,12 +103,12 @@ export function DatabaseMatrixView({
                   key={category.id}
                   type="button"
                   aria-pressed={selected}
-                  className={`rounded-box border px-3 py-2 text-left text-sm ${selected ? "border-teal-300 bg-teal-300/15" : "border-line bg-page hover:border-teal-300"}`}
+                  className={`rounded-box border px-3 py-2 text-left text-sm ${selected ? "border-[color:var(--inv-lagoon)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))]" : "border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] hover:border-[color:var(--inv-lagoon)]"}`}
                   onClick={() => setCategoryId(selected ? "" : category.id)}
                 >
                   <span className="block font-semibold text-ink">{category.nama}</span>
                   <span className="text-muted">{category.pakaian_aktif} pakaian aktif · </span>
-                  <span className="font-bold text-teal-400">{category.coverage_pct}%</span>
+                  <span className="font-bold text-[color:var(--inv-lagoon)]">{category.coverage_pct}%</span>
                 </button>
               );
             })}
@@ -116,22 +116,22 @@ export function DatabaseMatrixView({
         ) : <p className="text-sm text-muted">Tidak ada kategori aktif.</p>}
       </div>
 
-      <div className="overflow-x-auto rounded-box border border-line" role="region" aria-label="Heatmap kategori pakaian" tabIndex={0}>
+      <div className="overflow-x-auto rounded-box border border-[color:var(--inv-mist)]" role="region" aria-label="Heatmap kategori pakaian" tabIndex={0}>
         <table className="w-full border-separate border-spacing-0 text-sm text-ink">
           <caption className="sr-only">Jumlah pakaian aktif per santri dan kategori</caption>
-          <thead className="bg-page">
+          <thead className="bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))]">
             <tr>
-              <th scope="col" className="sticky left-0 z-10 bg-white min-w-36 border-b border-r border-line px-3 py-3 text-left">Santri &amp; Kamar</th>
-              {categories.map((category) => <th key={category.id} scope="col" className="min-w-24 border-b border-line px-3 py-3 text-center">{category.nama}</th>)}
-              <th scope="col" className="whitespace-nowrap border-b border-line px-3 py-3">Total Pakaian</th>
-              <th scope="col" className="whitespace-nowrap border-b border-line px-3 py-3">Foto Siap</th>
-              <th scope="col" className="border-b border-line px-3 py-3">Kelengkapan</th>
+              <th scope="col" className="sticky left-0 z-10 bg-[color:var(--inv-cream)] min-w-36 border-b border-r border-[color:var(--inv-mist)] px-3 py-3 text-left">Santri &amp; Kamar</th>
+              {categories.map((category) => <th key={category.id} scope="col" className="min-w-24 border-b border-[color:var(--inv-mist)] px-3 py-3 text-center">{category.nama}</th>)}
+              <th scope="col" className="whitespace-nowrap border-b border-[color:var(--inv-mist)] px-3 py-3">Total Pakaian</th>
+              <th scope="col" className="whitespace-nowrap border-b border-[color:var(--inv-mist)] px-3 py-3">Foto Siap</th>
+              <th scope="col" className="border-b border-[color:var(--inv-mist)] px-3 py-3">Kelengkapan</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(({ student, counts, filled }) => (
-              <tr key={student.id} className="cursor-pointer hover:bg-page focus-within:bg-page" onClick={() => onInspectStudent(student.id)}>
-                <th scope="row" className="sticky left-0 z-10 bg-white border-b border-r border-line px-3 py-2 text-left">
+              <tr key={student.id} className="cursor-pointer hover:bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] focus-within:bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))]" onClick={() => onInspectStudent(student.id)}>
+                <th scope="row" className="sticky left-0 z-10 bg-[color:var(--inv-cream)] border-b border-r border-[color:var(--inv-mist)] px-3 py-2 text-left">
                   <button type="button" className="text-left font-semibold text-ink hover:underline" aria-label={`Lihat detail ${student.nama} (${student.kode})`}>
                     {student.nama}
                   </button>
@@ -140,14 +140,14 @@ export function DatabaseMatrixView({
                 {categories.map((category, index) => {
                   const count = counts[index] ?? 0;
                   return (
-                    <td key={category.id} className="border-b border-line px-3 py-2 text-center">
-                      <span className={`${countClass} ${count === 0 ? "border border-dashed border-rose-200 bg-rose-50 text-rose-600" : count === 1 ? "bg-teal-300/15 text-teal-400 font-bold" : "bg-teal-300 text-white font-bold"}`}>{count}</span>
+                    <td key={category.id} className="border-b border-[color:var(--inv-mist)] px-3 py-2 text-center">
+                      <span className={`${countClass} ${count === 0 ? "border border-dashed border-rose-200 bg-rose-50 text-rose-600" : count === 1 ? "bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-[color:var(--inv-lagoon)] font-bold" : "bg-[color:var(--inv-lagoon)] text-[color:var(--inv-cream)] font-bold"}`}>{count}</span>
                     </td>
                   );
                 })}
-                <td className="border-b border-line px-3 py-2 text-center font-semibold tabular-nums">{student.pakaian_aktif}</td>
-                <td className="border-b border-line px-3 py-2 text-center tabular-nums">{student.foto_ready}</td>
-                <td className="border-b border-line px-3 py-2 text-center tabular-nums">
+                <td className="border-b border-[color:var(--inv-mist)] px-3 py-2 text-center font-semibold tabular-nums">{student.pakaian_aktif}</td>
+                <td className="border-b border-[color:var(--inv-mist)] px-3 py-2 text-center tabular-nums">{student.foto_ready}</td>
+                <td className="border-b border-[color:var(--inv-mist)] px-3 py-2 text-center tabular-nums">
                   {categories.length ? (
                     <span className={filled === categories.length ? "status status-terverifikasi" : "font-semibold text-muted"}>
                       {filled}/{categories.length}<span className="sr-only"> kategori terisi</span>
@@ -157,12 +157,12 @@ export function DatabaseMatrixView({
               </tr>
             ))}
             {!rows.length && (
-              <tr><td colSpan={categories.length + 4} className="border-b border-line px-4 py-8 text-left text-muted">Tidak ada santri yang sesuai dengan filter.</td></tr>
+              <tr><td colSpan={categories.length + 4} className="border-b border-[color:var(--inv-mist)] px-4 py-8 text-left text-muted">Tidak ada santri yang sesuai dengan filter.</td></tr>
             )}
           </tbody>
-          <tfoot className="bg-page font-bold tabular-nums">
+          <tfoot className="bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] font-bold tabular-nums">
             <tr>
-              <th scope="row" className="sticky left-0 z-10 bg-white border-r border-line px-3 py-3 text-left">Total ({rows.length} santri)</th>
+              <th scope="row" className="sticky left-0 z-10 bg-[color:var(--inv-cream)] border-r border-[color:var(--inv-mist)] px-3 py-3 text-left">Total ({rows.length} santri)</th>
               {categories.map((category, index) => <td key={category.id} className="px-3 py-3 text-center">{totals[index]}</td>)}
               <td className="px-3 py-3 text-center">{totalClothing}</td>
               <td className="px-3 py-3 text-center">{totalPhotos}</td>

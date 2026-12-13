@@ -1,4 +1,5 @@
 .student-code-scanner {
+  --scan-deep: color-mix(in srgb, var(--inv-lagoon) 70%, black);
   position: fixed;
   inset: 0;
   box-sizing: border-box;
@@ -7,15 +8,16 @@
   margin: auto;
   padding: 1rem;
   overflow: auto;
-  border: 1px solid #28746e;
+  border: 1px solid color-mix(in srgb, var(--inv-mist) 70%, var(--inv-lagoon));
   border-radius: 1rem;
-  background: #102a2a;
-  color: #e4fbf7;
-  box-shadow: 0 18px 60px #06181899;
+  background: var(--inv-lagoon);
+  color: var(--inv-cream);
+  box-shadow: 0 18px 60px color-mix(in srgb, var(--scan-deep) 60%, transparent);
 }
 
 .student-code-scanner::backdrop {
-  background: #061818be;
+  background: color-mix(in srgb, var(--inv-lagoon) 75%, black 25%);
+  opacity: .78;
 }
 
 .student-code-scanner header,
@@ -39,7 +41,7 @@
   height: min(18rem, 44dvh);
   margin-block: .75rem;
   border-radius: .75rem;
-  background: #061818;
+  background: var(--scan-deep);
 }
 
 .student-code-scanner-preview video {
@@ -54,9 +56,9 @@
   z-index: 1;
   width: min(65%, 31dvh, 13rem);
   aspect-ratio: 1;
-  border: 2px solid #5eead4;
+  border: 2px solid var(--inv-blush);
   border-radius: .75rem;
-  box-shadow: 0 0 0 100vmax #06181842;
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--scan-deep) 26%, transparent);
   pointer-events: none;
 }
 
@@ -70,15 +72,16 @@
 .student-code-scanner input {
   min-height: 2.75rem;
   padding: .45rem .65rem;
-  border: 1px solid #39847c;
+  border: 1px solid var(--inv-mist);
   border-radius: .5rem;
   font: inherit;
 }
 
 .student-code-scanner button {
   flex: none;
-  background: #22625d;
-  color: #fff;
+  background: var(--inv-blush);
+  color: var(--inv-lagoon);
+  font-weight: 650;
   cursor: pointer;
 }
 
@@ -90,12 +93,18 @@
 .student-code-scanner input {
   flex: 1;
   min-width: 0;
-  background: #061818;
-  color: inherit;
+  background: var(--scan-deep);
+  color: var(--inv-cream);
   font-size: 1rem;
 }
 
 .student-code-scanner :focus-visible {
-  outline: 2px solid #5eead4;
+  outline: 3px solid var(--inv-cream);
   outline-offset: 2px;
+}
+
+@media (prefers-contrast: more) {
+  .student-code-scanner { background: #000; border-color: var(--inv-cream); color: #fff; }
+  .student-code-scanner::backdrop { opacity: 1; background: #000; }
+  .student-code-scanner button, .student-code-scanner input { border-color: var(--inv-cream); }
 }

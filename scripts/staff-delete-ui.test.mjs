@@ -112,6 +112,8 @@ async function browserFlow() {
   nav.click();
   await waitFor(() => row(target.email), 'Staff account row missing');
   check(nav.getAttribute('aria-current') === 'page', 'Active navigation did not follow selection');
+  check(getComputedStyle(document.documentElement).getPropertyValue('--inv-lagoon').trim() === '#2d3a47', 'Missing shared app palette');
+  check(getComputedStyle(row(target.email).closest('table').querySelector('th')).color === 'rgb(45, 58, 71)', 'Staff table header not themed');
   const button = deleteButton(target.email);
   check(button, 'Hapus akun missing on selected staff row');
   const ownButton = deleteButton(admin.email);

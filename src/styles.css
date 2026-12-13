@@ -3,15 +3,15 @@
 /* Token warna & bentuk mengikuti Purity UI Dashboard (Creative Tim, MIT) */
 @theme {
   --font-sans: "Helvetica Neue", Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
-  --color-teal-300: #4fd1c5;
-  --color-teal-400: #38b2ac;
-  --color-ink: #2d3748;
-  --color-muted: #a0aec0;
-  --color-subtle: #718096;
-  --color-line: #e2e8f0;
-  --color-page: #f8f9fa;
-  --color-navy-1: #313860;
-  --color-navy-2: #151928;
+  --color-teal-300: #2d3a47;
+  --color-teal-400: #465565;
+  --color-ink: #2d3a47;
+  --color-muted: #5f6e7d;
+  --color-subtle: #566574;
+  --color-line: #d3dbe2;
+  --color-page: #f3efe6;
+  --color-navy-1: #465565;
+  --color-navy-2: #2d3a47;
   --radius-card: 15px;
   --radius-box: 12px;
   --shadow-card: 0px 3.5px 5.5px rgba(0, 0, 0, 0.02);
@@ -37,18 +37,24 @@
     ui-sans-serif,
     system-ui,
     sans-serif;
-  color: #2d3748;
-  background: #f8f9fa;
+  --inv-cream: #fff7e6;
+  --inv-blush: #f7c8d3;
+  --inv-rose: #b46a72;
+  --inv-sage: #a8b58a;
+  --inv-mist: #a9b7c6;
+  --inv-lagoon: #2d3a47;
+  color: #2d3a47;
+  background: #f3efe6;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   font-size: 14px;
   font-weight: 400;
-  --ink: #2d3748;
-  --muted: #a0aec0;
-  --line: #e2e8f0;
-  --green: #38b2ac;
-  --green-dark: #319795;
-  --pale: #e6fffa;
+  --ink: #2d3a47;
+  --muted: #5f6e7d;
+  --line: #d3dbe2;
+  --green: #2d3a47;
+  --green-dark: #1f2a34;
+  --pale: #fff7e6;
   --white: #fff;
 }
 * {
@@ -71,7 +77,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 a:focus-visible {
-  outline: 3px solid #4fd1c5;
+  outline: 3px solid #773e48;
   outline-offset: 2px;
 }
 button:disabled {
@@ -334,7 +340,7 @@ button:disabled {
 .eyebrow {
   font-size: 9px;
   letter-spacing: 1.3px;
-  color: #8a9690;
+  color: #566574;
   font-weight: 700;
 }
 .page-heading h1 {
@@ -893,7 +899,7 @@ tbody tr:hover {
 }
 .login-card input::placeholder,
 .modal input::placeholder {
-  color: #a7b1ac;
+  color: #5f6e7d;
 }
 .button.full {
   width: 100%;
@@ -901,11 +907,11 @@ tbody tr:hover {
   margin-top: 5px;
 }
 .login-foot {
-  border-top: 1px solid #edf0ee;
+  border-top: 1px solid #a9b7c6;
   margin-top: 25px;
   padding-top: 16px;
   text-align: center;
-  color: #8b9690;
+  color: #465565;
   font-size: 10px;
 }
 .login-aside {
@@ -1687,6 +1693,55 @@ tbody tr:hover {
   line-height: 1.5;
 }
 
+/* Tema bersama: krem, blush, rose, sage, mist, lagoon. Warna semantik status tetap terpisah. */
+body {
+  background-color: #eeeadf;
+  background-image:
+    radial-gradient(ellipse at 96% 0%, #f2dfe3 0%, transparent 42%),
+    radial-gradient(ellipse at 0% 38%, #d9e0cf 0%, transparent 46%),
+    linear-gradient(155deg, #f6f1e7, #d9e3ea);
+  background-attachment: fixed;
+}
+.main-area, .content { background: transparent; }
+.topbar { background: rgb(255 247 230 / .72); border-color: rgb(255 255 255 / .72); }
+.stat-card, .panel, .card, .modal, .verification-form, .clothing-card, .student-banner {
+  background-color: rgb(255 255 255 / .74);
+  border: 1px solid rgb(255 255 255 / .8);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .85), 0 5px 16px rgb(45 58 71 / .08);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .stat-card, .panel, .card, .student-banner, .topbar { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+}
+.modal { background-color: #fffaf0; }
+.panel-head, th, td, .mini-row, .verification-item { border-color: #d3dbe2; }
+th { background: rgb(169 183 198 / .26); color: #2d3a47; }
+td, .stat-note, .student-name small, .muted, .brand small, .verification-meta, .nav-heading, .nav-item { color: #465565; }
+.stat-label, .verification-form label, .verification-history h3, .login-card label, .modal label { color: #2d3a47; }
+.stat-value, .verification-note { color: #2d3a47; }
+tbody tr:hover, .verification-item { background: rgb(247 200 211 / .22); }
+.button.primary { background: #2d3a47; color: #fff7e6; }
+.button.primary:hover { background: #1f2a34; }
+.button.secondary { background: rgb(255 247 230 / .85); border-color: #a9b7c6; color: #2d3a47; }
+.button.secondary:hover, .button.subtle:hover { background: #f7c8d3; }
+.button.subtle { color: #465565; }
+.button.danger { color: #fff7e6; background: #773e48; }
+.text-button { color: #773e48; }
+.brand-mark { background: #f7c8d3; color: #2d3a47; }
+.nav-item:hover { background: #fff7e6; color: #2d3a47; }
+.nav-item.selected { background: #2d3a47; color: #fff7e6; }
+.selected .nav-dot { color: #a8b58a; }
+.nav-count { color: #2d3a47; background: #f7c8d3; }
+.room-chip { color: #2d3a47; background: rgb(169 183 198 / .38); }
+.welcome-card { background: linear-gradient(135deg, #2d3a47, #465565 62%, #b46a72); color: #fff7e6; }
+.queue-tab.active { background: #2d3a47; border-color: #2d3a47; color: #fff7e6; }
+.queue-tab-count, .queue-tab.active .queue-tab-count { background: #f7c8d3; color: #2d3a47; }
+.category-badge { background: rgb(45 58 71 / .86); color: #fff7e6; }
+.login-page { background: linear-gradient(155deg, #fff7e6, #e4e8db 58%, #dce4ec); }
+.login-aside { background: linear-gradient(135deg, #2d3a47 0%, #465565 56%, #b46a72 100%); color: #fff7e6; }
+.login-card input, .modal input:not([type="checkbox"]), .modal select, .search-box input, select { background: #fffdf8; border-color: #a9b7c6; color: #2d3a47; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .stat-card, .panel, .card, .student-banner, .topbar { background-color: #fffaf0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 @page {
   size: A4 portrait;
   margin: 12mm;

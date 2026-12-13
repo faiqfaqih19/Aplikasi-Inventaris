@@ -70,7 +70,7 @@ export function MobileBottomNav({
     <>
       {menuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[1px] xl:hidden"
+          className="fixed inset-0 z-40 bg-[color-mix(in_srgb,var(--inv-lagoon)_55%,transparent)] backdrop-blur-[1px] xl:hidden"
           onClick={() => setMenuOpen(false)}
           aria-hidden="true"
         />
@@ -81,13 +81,13 @@ export function MobileBottomNav({
           role="dialog"
           aria-modal="true"
           aria-label="Menu navigasi dan akun"
-          className="fixed inset-x-0 bottom-[64px] z-40 mx-auto max-w-lg rounded-t-[20px] border-t border-x border-line bg-white px-4 pt-3 pb-5 shadow-[0_-10px_30px_rgba(0,0,0,0.08)] xl:hidden"
+          className="fixed inset-x-0 bottom-[64px] z-40 mx-auto max-w-lg rounded-t-[20px] border-t border-x border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-4 pt-3 pb-5 shadow-[0_-10px_30px_rgba(0,0,0,0.08)] xl:hidden"
         >
-          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[color:var(--inv-mist)]" />
 
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-card bg-page px-3.5 py-3">
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-card bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3.5 py-3">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-300/15 text-teal-400">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-[color:var(--inv-lagoon)]">
                 <UserRound size={18} strokeWidth={2.2} />
               </span>
               <div className="min-w-0">
@@ -99,7 +99,7 @@ export function MobileBottomNav({
               type="button"
               onClick={() => setMenuOpen(false)}
               aria-label="Tutup menu"
-              className="rounded-lg p-1.5 text-muted hover:bg-white hover:text-ink"
+              className="rounded-lg p-1.5 text-muted hover:bg-[color:var(--inv-cream)] hover:text-ink"
             >
               <X size={18} />
             </button>
@@ -116,11 +116,11 @@ export function MobileBottomNav({
                 className={[
                   "flex w-full items-center gap-2.5 rounded-box border px-3 py-2.5 text-left text-xs font-bold transition",
                   activePage === "database"
-                    ? "border-teal-300/50 bg-teal-300/15 text-teal-400"
-                    : "border-transparent bg-page text-ink hover:border-line",
+                    ? "border-[color:var(--inv-sage)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-[color:var(--inv-lagoon)]"
+                    : "border-transparent bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] text-ink hover:border-[color:var(--inv-mist)]",
                 ].join(" ")}
               >
-                <Database size={16} strokeWidth={2.2} className="shrink-0 text-teal-400" />
+                <Database size={16} strokeWidth={2.2} className="shrink-0 text-[color:var(--inv-lagoon)]" />
                 <span className="truncate">Pusat Data</span>
               </button>
               <button
@@ -129,11 +129,11 @@ export function MobileBottomNav({
                 className={[
                   "flex w-full items-center gap-2.5 rounded-box border px-3 py-2.5 text-left text-xs font-bold transition",
                   activePage === "pencarian"
-                    ? "border-teal-300/50 bg-teal-300/15 text-teal-400"
-                    : "border-transparent bg-page text-ink hover:border-line",
+                    ? "border-[color:var(--inv-sage)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-[color:var(--inv-lagoon)]"
+                    : "border-transparent bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] text-ink hover:border-[color:var(--inv-mist)]",
                 ].join(" ")}
               >
-                <Search size={16} strokeWidth={2.2} className="shrink-0 text-teal-400" />
+                <Search size={16} strokeWidth={2.2} className="shrink-0 text-[color:var(--inv-lagoon)]" />
                 <span className="truncate">Cari Pakaian</span>
               </button>
             </div>
@@ -155,8 +155,8 @@ export function MobileBottomNav({
                       className={[
                         "flex items-center gap-2.5 rounded-box border px-3 py-2.5 text-left text-xs font-bold transition",
                         isActive
-                          ? "border-teal-300/50 bg-teal-300/15 text-teal-400"
-                          : "border-transparent bg-page text-ink hover:border-line",
+                          ? "border-[color:var(--inv-sage)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-[color:var(--inv-lagoon)]"
+                          : "border-transparent bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] text-ink hover:border-[color:var(--inv-mist)]",
                       ].join(" ")}
                     >
                       <Icon size={16} strokeWidth={2.2} className="shrink-0" />
@@ -171,9 +171,9 @@ export function MobileBottomNav({
                       setMenuOpen(false);
                       onOpenImport();
                     }}
-                    className="flex items-center gap-2.5 rounded-box border border-transparent bg-page px-3 py-2.5 text-left text-xs font-bold text-ink transition hover:border-line"
+                    className="flex items-center gap-2.5 rounded-box border border-transparent bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3 py-2.5 text-left text-xs font-bold text-ink transition hover:border-[color:var(--inv-mist)]"
                   >
-                    <Upload size={16} strokeWidth={2.2} className="shrink-0 text-teal-400" />
+                    <Upload size={16} strokeWidth={2.2} className="shrink-0 text-[color:var(--inv-lagoon)]" />
                     <span className="truncate">Impor Santri CSV</span>
                   </button>
                 )}
@@ -181,16 +181,16 @@ export function MobileBottomNav({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2 border-t border-line pt-3">
+          <div className="grid grid-cols-2 gap-2 border-t border-[color:var(--inv-mist)] pt-3">
             <button
               type="button"
               onClick={() => {
                 setMenuOpen(false);
                 onOpenHelp();
               }}
-              className="flex items-center justify-center gap-2 rounded-box border border-line bg-white px-3 py-2.5 text-xs font-bold text-ink transition hover:bg-page"
+              className="flex items-center justify-center gap-2 rounded-box border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 py-2.5 text-xs font-bold text-ink transition hover:bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))]"
             >
-              <CircleHelp size={16} strokeWidth={2.2} className="text-teal-400" />
+              <CircleHelp size={16} strokeWidth={2.2} className="text-[color:var(--inv-lagoon)]" />
               <span>Panduan Pengguna</span>
             </button>
             <button
@@ -199,7 +199,7 @@ export function MobileBottomNav({
                 setMenuOpen(false);
                 onLogout();
               }}
-              className="flex items-center justify-center gap-2 rounded-box border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-bold text-red-600 transition hover:bg-red-100"
+              className="flex items-center justify-center gap-2 rounded-box border border-[color:var(--inv-rose)] bg-[color-mix(in_srgb,var(--inv-blush)_50%,var(--inv-cream))] px-3 py-2.5 text-xs font-bold text-[#773e48] transition hover:bg-[color:var(--inv-blush)]"
             >
               <LogOut size={16} strokeWidth={2.2} />
               <span>Keluar</span>
@@ -210,7 +210,7 @@ export function MobileBottomNav({
 
       <nav
         aria-label="Navigasi bawah mobile"
-        className="fixed bottom-0 inset-x-0 z-50 border-t border-line bg-white shadow-[0_-4px_20px_rgba(0,0,0,0.04)] xl:hidden"
+        className="fixed bottom-0 inset-x-0 z-50 border-t border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] shadow-[0_-4px_20px_rgba(0,0,0,0.04)] xl:hidden"
       >
         <div className="mx-auto grid h-[64px] max-w-lg grid-cols-5 items-end px-1 pb-1.5">
           {/* Slot 1: Dashboard */}
@@ -220,7 +220,7 @@ export function MobileBottomNav({
             className={[
               "flex flex-col items-center justify-center gap-1 py-1 text-[10px] transition",
               activePage === "dashboard"
-                ? "font-bold text-teal-400"
+                ? "font-bold text-[color:var(--inv-lagoon)]"
                 : "font-medium text-muted hover:text-ink",
             ].join(" ")}
           >
@@ -240,7 +240,7 @@ export function MobileBottomNav({
             className={[
               "flex flex-col items-center justify-center gap-1 py-1 text-[10px] transition",
               activePage === "santri"
-                ? "font-bold text-teal-400"
+                ? "font-bold text-[color:var(--inv-lagoon)]"
                 : "font-medium text-muted hover:text-ink",
             ].join(" ")}
           >
@@ -264,7 +264,7 @@ export function MobileBottomNav({
                     onQuickPhoto();
                   }}
                   aria-label="Input Foto Pakaian"
-                  className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-teal-300 to-teal-400 text-white shadow-md ring-[6px] ring-[#e6fffa] transition-transform active:scale-95"
+                  className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[var(--inv-lagoon)] to-[color-mix(in_srgb,var(--inv-lagoon)_78%,var(--inv-mist))] text-[color:var(--inv-lagoon)] shadow-md ring-[6px] ring-[color:var(--inv-blush)] transition-transform active:scale-95"
                 >
                   <Camera size={22} strokeWidth={2.3} />
                 </button>
@@ -279,7 +279,7 @@ export function MobileBottomNav({
                   onClick={() => handleSelect("pencarian")}
                   aria-label="Cari Pakaian"
                   className={[
-                    "-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-teal-300 to-teal-400 text-white shadow-md ring-[6px] ring-[#e6fffa] transition-transform active:scale-95",
+                    "-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[var(--inv-lagoon)] to-[color-mix(in_srgb,var(--inv-lagoon)_78%,var(--inv-mist))] text-[color:var(--inv-lagoon)] shadow-md ring-[6px] ring-[color:var(--inv-blush)] transition-transform active:scale-95",
                     activePage === "pencarian" ? "brightness-105" : "",
                   ].join(" ")}
                 >
@@ -289,7 +289,7 @@ export function MobileBottomNav({
                   className={[
                     "mt-0.5 text-[10px]",
                     activePage === "pencarian"
-                      ? "font-bold text-teal-400"
+                      ? "font-bold text-[color:var(--inv-lagoon)]"
                       : "font-medium text-muted",
                   ].join(" ")}
                 >
@@ -307,7 +307,7 @@ export function MobileBottomNav({
               className={[
                 "relative flex flex-col items-center justify-center gap-1 py-1 text-[10px] transition",
                 activePage === "verifikasi"
-                  ? "font-bold text-teal-400"
+                  ? "font-bold text-[color:var(--inv-lagoon)]"
                   : "font-medium text-muted hover:text-ink",
               ].join(" ")}
             >
@@ -321,7 +321,7 @@ export function MobileBottomNav({
                 {pendingVerifyCount > 0 && (
                   <span
                     aria-label={`${pendingVerifyCount} menunggu verifikasi`}
-                    className="absolute -top-1 -right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white ring-2 ring-white"
+                    className="absolute -top-1 -right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[color:var(--inv-blush)] border border-[color:var(--inv-rose)] px-1 text-[9px] font-bold text-[color:var(--inv-lagoon)] ring-2 ring-[color:var(--inv-cream)]"
                   >
                     {pendingVerifyCount > 99 ? "99+" : pendingVerifyCount}
                   </span>
@@ -336,7 +336,7 @@ export function MobileBottomNav({
               className={[
                 "flex flex-col items-center justify-center gap-1 py-1 text-[10px] transition",
                 activePage === "pencarian"
-                  ? "font-bold text-teal-400"
+                  ? "font-bold text-[color:var(--inv-lagoon)]"
                   : "font-medium text-muted hover:text-ink",
               ].join(" ")}
             >
@@ -356,7 +356,7 @@ export function MobileBottomNav({
             className={[
               "flex flex-col items-center justify-center gap-1 py-1 text-[10px] transition",
               menuOpen || isAdminPageActive
-                ? "font-bold text-teal-400"
+                ? "font-bold text-[color:var(--inv-lagoon)]"
                 : "font-medium text-muted hover:text-ink",
             ].join(" ")}
           >

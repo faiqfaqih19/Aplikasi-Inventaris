@@ -330,7 +330,7 @@ export function PurityLayout({
           className={[
             "sticky top-3 z-30 mb-6 rounded-card px-3 py-2.5 transition sm:px-4",
             scrolled
-              ? "border border-white/70 bg-white/80 shadow-[0_7px_23px_rgba(0,0,0,0.05)] backdrop-blur-xl"
+              ? "border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-cream)_86%,transparent)] [@media(prefers-reduced-transparency:reduce)]:bg-[color:var(--inv-cream)] [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none shadow-[0_7px_23px_rgba(45,58,71,0.10)] backdrop-blur-xl"
               : "border border-transparent",
           ].join(" ")}
         >
@@ -360,14 +360,14 @@ export function PurityLayout({
                 >
                   <Bell size={16} />
                   {hasAttention && (
-                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-page" />
+                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[color:var(--inv-rose)] ring-2 ring-[color:var(--inv-cream)]" />
                   )}
                 </button>
                 <button
                   type="button"
                   onClick={onLogout}
                   aria-label="Keluar"
-                  className="rounded-lg p-2 text-subtle hover:text-red-500"
+                  className="rounded-lg p-2 text-subtle hover:text-[#773e48]"
                 >
                   <LogOut size={16} />
                 </button>
@@ -380,7 +380,7 @@ export function PurityLayout({
                   e.preventDefault();
                   onSearchSubmit();
                 }}
-                className="flex h-10 flex-1 items-center gap-2 rounded-card border border-line bg-white px-3 text-xs focus-within:border-teal-300 md:w-[230px] md:flex-none"
+                className="flex h-10 flex-1 items-center gap-2 rounded-card border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 text-xs focus-within:border-[color:var(--inv-lagoon)] md:w-[230px] md:flex-none"
               >
                 <Search size={15} className="shrink-0 text-ink" />
                 <input
@@ -397,11 +397,11 @@ export function PurityLayout({
                   onClick={onOpenQuickJump}
                   title="Loncat cepat database (⌘K / Ctrl+K)"
                   aria-label="Loncat cepat database"
-                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-card border border-line bg-white px-2.5 text-xs font-bold text-subtle transition hover:border-teal-300 hover:text-ink"
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-card border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-2.5 text-xs font-bold text-subtle transition hover:border-[color:var(--inv-lagoon)] hover:text-ink"
                 >
-                  <Database size={14} className="text-teal-400" />
+                  <Database size={14} className="text-[color:var(--inv-lagoon)]" />
                   <span className="hidden sm:inline">Loncat</span>
-                  <kbd className="rounded bg-page px-1.5 py-0.5 font-sans text-[10px] font-bold text-muted">
+                  <kbd className="rounded bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-1.5 py-0.5 font-sans text-[10px] font-bold text-muted">
                     ⌘K
                   </kbd>
                 </button>
@@ -433,7 +433,7 @@ export function PurityLayout({
                 >
                   <Bell size={16} />
                   {hasAttention && (
-                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-page" />
+                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[color:var(--inv-rose)] ring-2 ring-[color:var(--inv-cream)]" />
                   )}
                 </button>
                 <button
@@ -441,7 +441,7 @@ export function PurityLayout({
                   onClick={onLogout}
                   title="Keluar dari akun"
                   aria-label="Keluar"
-                  className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-bold text-subtle hover:text-red-500"
+                  className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-bold text-subtle hover:text-[#773e48]"
                 >
                   <LogOut size={15} />
                   Keluar
