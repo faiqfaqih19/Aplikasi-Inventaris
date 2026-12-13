@@ -106,8 +106,12 @@ async function browserFlow() {
   const deleteButton = email => [...(row(email)?.querySelectorAll('button') ?? [])].find(el => el.textContent === 'Hapus akun');
   await import('/src/main.tsx');
   const nav = await waitFor(() => [...document.querySelectorAll('button')].find(el => el.textContent.trim() === 'Akun Petugas'), 'Staff navigation missing');
+  const rail = nav.closest('aside');
+  check(getComputedStyle(rail).backgroundImage.includes('gradient'), 'Sidebar palette missing');
+  check(rail.querySelector('[aria-current="page"]')?.textContent.includes('Dashboard'), 'Active dashboard missing');
   nav.click();
   await waitFor(() => row(target.email), 'Staff account row missing');
+  check(nav.getAttribute('aria-current') === 'page', 'Active navigation did not follow selection');
   const button = deleteButton(target.email);
   check(button, 'Hapus akun missing on selected staff row');
   const ownButton = deleteButton(admin.email);

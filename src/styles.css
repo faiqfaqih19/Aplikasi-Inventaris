@@ -78,6 +78,49 @@ button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
+/* Sidebar desktop: tokens lokal agar navigasi HP dan kartu rayon tetap mandiri. */
+.inventaris-rail {
+  --color-ink: #2d3a47;
+  --color-muted: #465565;
+  --color-line: #a9b7c6;
+  --color-teal-300: #394c43;
+  --color-teal-400: #2d3a47;
+  color: var(--color-ink);
+  border: 1px solid rgb(255 255 255 / .8);
+  border-radius: 22px;
+  background: linear-gradient(155deg, #fff7e6, #e4e8db 52%, #dce4ec);
+  box-shadow: inset 0 1px 0 white, 0 6px 20px rgb(45 58 71 / .09);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .inventaris-rail {
+    background: linear-gradient(155deg, #fff7e6ed, #e4e8dbe8 52%, #dce4ece8);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+}
+.inventaris-rail .icon-box, .inventaris-rail button[aria-current="page"] {
+  background: #2d3a47;
+  color: #fff7e6;
+}
+.inventaris-rail button[aria-current="page"] .rounded-box {
+  background: #a8b58a;
+  color: #2d3a47;
+}
+.inventaris-rail button[aria-current="page"] .rounded-full {
+  background: #f7c8d3;
+  color: #2d3a47;
+}
+.inventaris-rail nav button:not([aria-current]):hover { background: #fff7e6; }
+.inventaris-rail button:focus-visible { outline: 3px solid #773e48; outline-offset: -3px; }
+.inventaris-rail .rail-help { color: #fff7e6; background: #2d3a47; }
+.inventaris-rail .rail-help button { background: #fff7e6; color: #2d3a47; }
+.inventaris-rail .rail-help button:hover { background: #f7c8d3; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .inventaris-rail { background: #f3f0e7; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (forced-colors: active) {
+  .inventaris-rail button[aria-current="page"] { border: 2px solid Highlight; }
+}
 .app-shell {
   min-height: 100vh;
 }

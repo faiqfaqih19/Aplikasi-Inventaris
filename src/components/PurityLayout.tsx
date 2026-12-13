@@ -61,7 +61,7 @@ export function Brand() {
 
 function HelpCard({ onOpenHelp }: { onOpenHelp: () => void }) {
   return (
-    <div className="relative mt-6 overflow-hidden rounded-card bg-teal-300 p-4 text-white">
+    <div className="rail-help relative mt-6 overflow-hidden rounded-card p-4">
       <svg
         className="pointer-events-none absolute inset-0 h-full w-full opacity-25"
         aria-hidden
@@ -142,6 +142,7 @@ function SidebarContent({
               return (
                 <button
                   key={key}
+                  aria-current={isActive ? "page" : undefined}
                   type="button"
                   onClick={() => {
                     onSelectPage(key);
@@ -313,7 +314,7 @@ export function PurityLayout({
 
   return (
     <div className="min-h-screen bg-page text-ink">
-      <aside className="fixed inset-y-0 left-0 hidden w-[260px] px-4 py-6 xl:block">
+      <aside className="inventaris-rail fixed inset-y-3 left-2 hidden w-[252px] px-3 py-4 xl:block">
         <SidebarContent
           sections={sections}
           activePage={activePage}
