@@ -97,10 +97,10 @@ test("Fase 7: API penjelajah database dan cakupan akses", async (t) => {
     assert.equal(exported.status, 200);
   });
 
-  await t.test("admin melihat K01 dan K02; admin_extra hanya untuk admin", () => {
+  await t.test("admin dan musyrifah melihat K01 dan K02; admin_extra hanya untuk admin", () => {
     assert.equal(admin.role, "admin");
     assert.equal(musyrifah.role, "musyrifah");
-    for (const overview of [admin]) {
+    for (const overview of [admin, musyrifah]) {
       for (const room of [k01, k02]) {
         assert.ok(overview.kamar.some(({ id }) => id === room.id), `${overview.role}: kamar ${room.kode} hilang`);
       }
@@ -109,34 +109,34 @@ test("Fase 7: API penjelajah database dan cakupan akses", async (t) => {
     assert.equal(musyrifah.admin_extra, undefined);
   });
 
-  await t.test("overview musyrifah01 hanya berisi kamar dan santri K01", () => {
-    assert.deepEqual(musyrifah.kamar.map(({ kode }) => kode), ["K01"]);
+  await t.test("overview musyrifah01 melihat seluruh kamar dan santri seperti admin", () => {
+    const kodeKamar = new Set(musyrifah.kamar.map(({ kode }) => kode));
+    assert.ok(kodeKamar.has("K01") && kodeKamar.has("K02"), "musyrifah01 harus melihat K01 dan K02");
+    assert.equal(musyrifah.kamar.length, admin.kamar.length);
     assert.ok(musyrifah.santri.some(({ id }) => id === santriK01.id));
-    assert.ok(musyrifah.santri.every(({ kamar_id, kamar_kode }) => kamar_id === k01.id && kamar_kode === "K01"));
+    assert.ok(musyrifah.santri.some(({ id }) => id === santriK02.id));
+    assert.equal(musyrifah.santri.length, admin.santri.length);
   });
 
-  await t.test("detail santri mengikuti cakupan kamar", async () => {
-    for (const email of [ADMIN, M1]) {
-      const data = await readData(detail(santriK01.id), email);
-      assert.equal(data.santri.id, santriK01.id);
+  await t.test("detail santri terbuka bagi semua musyrifah di semua kamar", async () => {
+    for (const email of [ADMIN, M1, M2]) {
+      for (const student of [santriK01, santriK02]) {
+        const data = await readData(detail(student.id), email);
+        assert.equal(data.santri.id, student.id, email);
+      }
     }
-    const allowedK02 = await readData(detail(santriK02.id), M2);
-    assert.equal(allowedK02.santri.id, santriK02.id);
-    const blocked = await request(detail(santriK02.id), M1);
-    assert.ok([403, 404].includes(blocked.status), `musyrifah01: detail K02 harus 403/404, menerima ${blocked.status}`);
   });
 
   for (const dataset of DATASETS) {
-    await t.test(`ekspor ${dataset}: CSV untuk admin dan musyrifah; tidak bocor santri K02 ke musyrifah01`, async () => {
+    await t.test(`ekspor ${dataset}: CSV untuk admin dan musyrifah; musyrifah01 melihat K01 dan K02`, async () => {
       for (const email of [ADMIN, M1]) {
         const response = await request(csv(dataset), email);
         assert.equal(response.status, 200, `${email}: ${dataset}`);
         assert.match(response.headers.get("content-type") ?? "", /^text\/csv(?:\s*;|\s*$)/i);
         const content = await response.text();
         assert.ok(content.trim(), `${email}: CSV ${dataset} kosong, minimal harus ada header`);
-        if (email === M1) {
-          assert.ok(!content.includes(santriK02.kode), `${dataset}: kode santri K02 bocor`);
-        } else if (dataset === "santri") {
+        if (dataset === "santri") {
+          assert.ok(content.includes(santriK01.kode), `${email}: kode santri K01 tidak ada di ekspor santri`);
           assert.ok(content.includes(santriK02.kode), `${email}: kode santri K02 tidak ada di ekspor santri`);
         }
       }

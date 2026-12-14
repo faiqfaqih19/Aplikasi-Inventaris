@@ -131,7 +131,7 @@ const relationChains = [
 const roleScope: Record<DatabaseOverviewPayload["role"], string> = {
   admin: "Tampilan admin dapat memuat profil staf, penugasan kamar, dan audit terbaru jika tersedia di snapshot.",
   koordinator: "Tampilan koordinator memuat data inventaris sesuai akses yang diberikan server.",
-  musyrifah: "Tampilan musyrifah terbatas pada inventaris kamar yang ditugaskan.",
+  musyrifah: "Tampilan musyrifah mencakup seluruh kamar, tanpa data khusus admin.",
 };
 
 type Row = Record<string, unknown>;

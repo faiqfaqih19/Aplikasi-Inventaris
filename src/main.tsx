@@ -553,7 +553,7 @@ function App() {
               tempat.
             </p>
             <div className="aside-rule" />
-            <small>Akses sesuai peran dan penugasan.</small>
+            <small>Akses sesuai peran.</small>
           </div>
         </aside>
       </main>
@@ -1137,7 +1137,7 @@ function App() {
               <div className="panel-head">
                 <div>
                   <h2>Penugasan Kamar</h2>
-                  <p>Tentukan kamar yang dapat dikelola setiap musyrifah.</p>
+                  <p>Catatan kamar setiap musyrifah; tidak membatasi akses.</p>
                 </div>
                 <button
                   className="button primary"
@@ -1149,7 +1149,7 @@ function App() {
               {assignments.length === 0 ? (
                 <Empty
                   title="Belum ada penugasan"
-                  hint="Tambahkan penugasan agar musyrifah dapat mengakses santri di kamarnya."
+                  hint="Musyrifah kini dapat mengakses seluruh kamar; penugasan hanya sebagai catatan."
                 />
               ) : (
                 <div className="table-scroll">

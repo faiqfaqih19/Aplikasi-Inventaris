@@ -124,9 +124,9 @@ test("wali -> pindai -> input teks -> foto musyrifah menempel otomatis", async (
       assert.equal((await service.from("foto_pakaian").select("id").eq("pakaian_id", rows[0].id)).data.length, 0);
     });
 
-    await t.test("musyrifah kamar lain tidak bisa mencocokkan foto santri ini", async () => {
-      const denied = await call("POST", "/api/clothing-match/analyze", "musyrifah02@inventaris.test", webp, { "Content-Type": "image/webp", "X-Santri-Id": created.santri, "X-Checksum": sha });
-      assert.ok([403, 404].includes(denied.status), `status ${denied.status}`);
+    await t.test("musyrifah mana pun dapat memakai pencocokan foto untuk santri ini", async () => {
+      const res = await call("POST", "/api/clothing-match/analyze", "musyrifah02@inventaris.test", webp, { "Content-Type": "image/webp", "X-Santri-Id": created.santri, "X-Checksum": sha });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
     });
 
     await t.test("wali dan koordinator tidak bisa memakai pencocokan foto", async () => {

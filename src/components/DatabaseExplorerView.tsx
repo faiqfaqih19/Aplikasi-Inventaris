@@ -34,7 +34,7 @@ const DATASETS: { id: ExportDatasetKind; label: string }[] = [
 const ACCESS_SCOPE: Record<DatabaseOverviewPayload["role"], { label: string; detail: string }> = {
   admin: { label: "Admin", detail: "Semua kamar dan data khusus admin, termasuk staf, penugasan, sinkronisasi, dan audit." },
   koordinator: { label: "Koordinator", detail: "Semua kamar dan data inventaris, tanpa informasi khusus admin." },
-  musyrifah: { label: "Musyrifah", detail: "Hanya kamar yang ditugaskan kepada Anda beserta data santrinya." },
+  musyrifah: { label: "Musyrifah", detail: "Semua kamar dan data pendataan; tanpa data khusus admin." },
 };
 
 const number = new Intl.NumberFormat("id-ID");

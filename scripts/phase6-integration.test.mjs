@@ -136,14 +136,18 @@ test("Phase 6 delete: santri, kamar, kategori, dan foto pakaian", async (t) => {
     }
   });
 
-  await t.test("musyrifah01 ditolak menghapus foto santri Kamar 02", async () => {
+  await t.test("musyrifah01 dapat menghapus foto santri Kamar 02; koordinator tetap ditolak; foto tak ada 404", async () => {
     const photoId = await createReadyPhoto(M2, santriK02.id, category.id);
-    const del = await request("DELETE", `/api/foto/${photoId}`, M1);
-    assert.ok([403, 404].includes(del.status), `status ${del.status} harus 403/404`);
-    assert.equal((await fetchFile(photoId, M2)).status, 200, "foto Kamar 02 harus tetap ada");
-
-    // bersihkan
-    assert.equal((await request("DELETE", `/api/foto/${photoId}`, M2)).status, 200);
+    try {
+      assert.equal((await request("DELETE", `/api/foto/${photoId}`, KOORD)).status, 403);
+      assert.equal((await fetchFile(photoId, M1)).status, 200, "musyrifah01 dapat membaca foto Kamar 02");
+      const del = await request("DELETE", `/api/foto/${photoId}`, M1);
+      assert.equal(del.status, 200, `status ${del.status} harus 200`);
+      assert.equal((await fetchFile(photoId, ADMIN)).status, 404, "foto Kamar 02 harus terhapus");
+      assert.equal((await request("DELETE", `/api/foto/${photoId}`, M1)).status, 404, "foto tak ada harus 404");
+    } finally {
+      await request("DELETE", `/api/foto/${photoId}`, ADMIN); // idempoten; abaikan 404
+    }
   });
 });
 

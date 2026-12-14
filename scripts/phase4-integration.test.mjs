@@ -45,7 +45,7 @@ test("Phase 4 UAT security, server upload validation, CSV export, and post-verif
   const category = categories.find((c) => c.aktif);
   assert.ok(k01 && k02 && santriK01 && santriK02 && category);
 
-  await t.test("penolakan akses lintas kamar untuk API dan foto (musyrifah01 ditolak akses kamar 02)", async () => {
+  await t.test("musyrifah dapat mengakses santri, pakaian, dan foto kamar mana pun (musyrifah01 berhasil di kamar 02)", async () => {
     const k02ItemRes = await request("POST", "/api/pakaian", "musyrifah02@inventaris.test", {
       santri_id: santriK02.id,
       kategori_id: category.id,
@@ -78,27 +78,33 @@ test("Phase 4 UAT security, server upload validation, CSV export, and post-verif
     assert.equal(completeRes.status, 200);
     assert.equal(completeRes.body.data.status_upload, "ready");
 
-    // musyrifah01 ditolak mengakses API santri kamar 02
-    const deniedSantri = await request("GET", `/api/santri/${santriK02.id}`, "musyrifah01@inventaris.test");
-    assert.ok([403, 404].includes(deniedSantri.status));
+    // musyrifah01 dapat mengakses API santri kamar 02
+    const santriRes = await request("GET", `/api/santri/${santriK02.id}`, "musyrifah01@inventaris.test");
+    assert.equal(santriRes.status, 200);
 
-    // musyrifah01 ditolak mengakses detail pakaian kamar 02
-    const deniedClothing = await request("GET", `/api/pakaian/${k02ClothingId}`, "musyrifah01@inventaris.test");
-    assert.ok([403, 404].includes(deniedClothing.status));
+    // musyrifah01 dapat mengakses detail pakaian kamar 02
+    const clothingRes = await request("GET", `/api/pakaian/${k02ClothingId}`, "musyrifah01@inventaris.test");
+    assert.equal(clothingRes.status, 200);
 
-    // musyrifah01 ditolak menambah pakaian untuk santri kamar 02
-    const deniedCreate = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
+    // musyrifah01 dapat menambah pakaian untuk santri kamar 02 (lalu diarsipkan agar tidak memblokir uji lain)
+    const createRes = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
       santri_id: santriK02.id,
       kategori_id: category.id,
       warna: "Hitam",
     });
-    assert.equal(deniedCreate.status, 403);
+    assert.equal(createRes.status, 201);
+    const archiveCreated = await request("PATCH", `/api/pakaian/${createRes.body.data.id}`, "musyrifah01@inventaris.test", { status: "diarsipkan" });
+    assert.equal(archiveCreated.status, 200);
 
-    // musyrifah01 ditolak membaca berkas foto kamar 02
-    const deniedPhoto = await fetch(`${workerUrl}/api/foto/${k02PhotoId}/file`, {
+    // tanpa token tetap 401
+    const noToken = await fetch(`${workerUrl}/api/foto/${k02PhotoId}/file`);
+    assert.equal(noToken.status, 401);
+
+    // musyrifah01 dapat membaca berkas foto kamar 02
+    const photoFile = await fetch(`${workerUrl}/api/foto/${k02PhotoId}/file`, {
       headers: { Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
     });
-    assert.ok([403, 404].includes(deniedPhoto.status));
+    assert.equal(photoFile.status, 200);
   });
 
   await t.test("validasi server menolak unggah file > 1.000.000 byte ke /api/uploads/:id/file dan foto tidak menjadi ready", async () => {
@@ -165,7 +171,7 @@ test("Phase 4 UAT security, server upload validation, CSV export, and post-verif
 
       const csvText = await res.text();
       assert.ok(csvText.includes(santriK01.kode));
-      assert.equal(csvText.includes(santriK02.kode), email !== "musyrifah01@inventaris.test");
+      assert.ok(csvText.includes(santriK02.kode), `${email} harus melihat santri semua kamar di CSV`);
       const lines = csvText.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
       assert.ok(lines.length >= 2, "CSV harus memiliki header dan minimal 1 baris data");
 

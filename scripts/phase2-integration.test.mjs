@@ -21,7 +21,7 @@ for (const url of [supabaseUrl, workerUrl]) {
 const users = ["admin@inventaris.test", "koordinator@inventaris.test", "musyrifah01@inventaris.test", "musyrifah02@inventaris.test"];
 const tokens = new Map();
 
-test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", async (t) => {
+test("Phase 2 pakaian CRUD, R2 private photo upload, and all-room musyrifah gallery", async (t) => {
   for (const email of users) {
     const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await authClient.auth.signInWithPassword({ email, password: fixtures.password });
@@ -43,7 +43,7 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
   let createdClothingId = "";
   let createdPhotoId = "";
 
-  await t.test("musyrifah01 can add pakaian for Kamar 01 and cannot add for Kamar 02", async () => {
+  await t.test("musyrifah can add pakaian for any room (musyrifah01 for K01 and K02, musyrifah02 for K01)", async () => {
     const ok = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
       santri_id: santriK01.id,
       kategori_id: category.id,
@@ -55,12 +55,21 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     createdClothingId = ok.body.data.id;
     assert.equal(ok.body.data.santri_id, santriK01.id);
 
-    const forbiddenRoom = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
+    const otherRoom = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
       santri_id: santriK02.id,
       kategori_id: category.id,
       warna: "Merah",
     });
-    assert.equal(forbiddenRoom.status, 403);
+    assert.equal(otherRoom.status, 201);
+    const crossRoom = await request("POST", "/api/pakaian", "musyrifah02@inventaris.test", {
+      santri_id: santriK01.id,
+      kategori_id: category.id,
+      warna: "Kuning",
+    });
+    assert.equal(crossRoom.status, 201);
+    // Bersihkan fixture tambahan lewat API biasa.
+    assert.equal((await request("DELETE", `/api/pakaian/${otherRoom.body.data.id}`, "musyrifah01@inventaris.test")).status, 200);
+    assert.equal((await request("DELETE", `/api/pakaian/${crossRoom.body.data.id}`, "musyrifah02@inventaris.test")).status, 200);
   });
 
   await t.test("koordinator cannot create pakaian or initiate uploads", async () => {
@@ -151,7 +160,7 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     assert.equal(good.body.data.checksum, sha);
   });
 
-  await t.test("private photo read is allowed for Kamar 01 and Koordinator, denied for Kamar 02", async () => {
+  await t.test("private photo read is allowed for every musyrifah and Koordinator", async () => {
     const okMusyrifah = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
       headers: { Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
     });
@@ -163,10 +172,10 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     });
     assert.equal(okCoordinator.status, 200);
 
-    const deniedOtherRoom = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
+    const okOtherMusyrifah = await fetch(`${workerUrl}/api/foto/${createdPhotoId}/file`, {
       headers: { Authorization: `Bearer ${tokens.get("musyrifah02@inventaris.test")}` },
     });
-    assert.equal(deniedOtherRoom.status, 404);
+    assert.equal(okOtherMusyrifah.status, 200);
   });
 
   await t.test("a completed photo cannot be overwritten", async () => {
@@ -188,11 +197,21 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     assert.equal(read.status, 200);
   });
 
-  await t.test("photo delete is blocked outside the room and allowed inside it", async () => {
-    const outside = await request("DELETE", `/api/foto/${createdPhotoId}`, "musyrifah02@inventaris.test");
-    assert.equal(outside.status, 404);
-    const inside = await request("DELETE", `/api/foto/${createdPhotoId}`, "musyrifah01@inventaris.test");
-    assert.equal(inside.status, 200);
+  await t.test("any musyrifah can delete a room photo, and deleting an already-deleted photo is 404", async () => {
+    // musyrifah02 menambah foto untuk santri K01, musyrifah01 menghapusnya.
+    const init = await request("POST", "/api/uploads/init", "musyrifah02@inventaris.test", {
+      pakaian_id: createdClothingId,
+      mime_type: "image/webp",
+      size_bytes: 1,
+    });
+    assert.equal(init.status, 201);
+    const byOwner = await request("DELETE", `/api/foto/${init.body.data.id}`, "musyrifah01@inventaris.test");
+    assert.equal(byOwner.status, 200);
+    // musyrifah02 menghapus foto K01 yang diunggah musyrifah01.
+    const byOther = await request("DELETE", `/api/foto/${createdPhotoId}`, "musyrifah02@inventaris.test");
+    assert.equal(byOther.status, 200);
+    const again = await request("DELETE", `/api/foto/${createdPhotoId}`, "musyrifah01@inventaris.test");
+    assert.equal(again.status, 404);
   });
 
   await t.test("deleting the last photo clears the stored AI color", async () => {
@@ -297,13 +316,20 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and room-scoped gallery", a
     await request("PATCH", `/api/pakaian/${third.body.data.id}`, "musyrifah01@inventaris.test", { status: "diarsipkan" });
   });
 
-  await t.test("koordinator and out-of-room musyrifah cannot delete clothing item", async () => {
+  await t.test("koordinator cannot delete clothing item, but any musyrifah can", async () => {
     const denied = await request("DELETE", `/api/pakaian/${createdClothingId}`, "koordinator@inventaris.test");
     assert.equal(denied.status, 403);
-    const outside = await request("DELETE", `/api/pakaian/${createdClothingId}`, "musyrifah02@inventaris.test");
-    assert.equal(outside.status, 404);
     const still = await request("GET", `/api/pakaian/${createdClothingId}`, "musyrifah01@inventaris.test");
     assert.equal(still.status, 200);
+    const fresh = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
+      santri_id: santriK01.id,
+      kategori_id: category.id,
+      warna: "Abu",
+    });
+    assert.equal(fresh.status, 201);
+    const byOther = await request("DELETE", `/api/pakaian/${fresh.body.data.id}`, "musyrifah02@inventaris.test");
+    assert.equal(byOther.status, 200);
+    assert.equal((await request("GET", `/api/pakaian/${fresh.body.data.id}`, "musyrifah01@inventaris.test")).status, 404);
   });
 
   await t.test("musyrifah01 deletes clothing item with its photo from R2 and DB", async () => {

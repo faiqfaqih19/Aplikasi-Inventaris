@@ -46,7 +46,7 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
   });
   assert.equal(itemRes.status, 201);
 
-  await t.test("dashboard returns role-scoped totals and rooms", async () => {
+  await t.test("dashboard returns totals and rooms; musyrifah sees all rooms like admin", async () => {
     const adminDash = await request("GET", "/api/dashboard", "admin@inventaris.test");
     assert.equal(adminDash.status, 200);
     assert.ok(adminDash.body.data.totals.santri >= 12);
@@ -54,9 +54,11 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
 
     const m1Dash = await request("GET", "/api/dashboard", "musyrifah01@inventaris.test");
     assert.equal(m1Dash.status, 200);
-    assert.equal(m1Dash.body.data.rooms.length, 1);
-    assert.equal(m1Dash.body.data.rooms[0].kode, "K01");
-    assert.ok(Number.isInteger(m1Dash.body.data.rooms[0].santri_difoto));
+    assert.equal(m1Dash.body.data.rooms.length, adminDash.body.data.rooms.length);
+    assert.ok(m1Dash.body.data.rooms.length > 1);
+    assert.deepEqual(m1Dash.body.data.rooms.map((r) => r.kode).sort(), adminDash.body.data.rooms.map((r) => r.kode).sort());
+    assert.equal(m1Dash.body.data.totals.santri, adminDash.body.data.totals.santri);
+    assert.ok(Number.isInteger(m1Dash.body.data.rooms.find((r) => r.kode === "K01").santri_difoto));
 
     const koorDash = await request("GET", "/api/dashboard", "koordinator@inventaris.test");
     assert.equal(koorDash.status, 200);
@@ -75,7 +77,7 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
     const initial = await roomStat(owner);
     assert.ok(Number.isInteger(initial.santri_terdata));
     assert.deepEqual(await roomStat(users[1]), initial);
-    assert.equal(await roomStat(users[3]), undefined);
+    assert.deepEqual(await roomStat(users[3]), initial, "musyrifah02 melihat kamar K01 sama seperti musyrifah01");
     const student = await request("POST", "/api/santri", admin, {
       kode: `DASH-${Date.now()}`, nama: "Uji Dashboard", kelas: "Uji", kamar_id: k01.id,
     });
@@ -104,26 +106,24 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
     }
   });
 
-  await t.test("clothing search respects room scope", async () => {
+  await t.test("clothing search: musyrifah dapat mencari pakaian kamar mana pun", async () => {
     const m1Search = await request("GET", "/api/pakaian/search?q=Hijau", "musyrifah01@inventaris.test");
     assert.equal(m1Search.status, 200);
     assert.ok(m1Search.body.data.some((row) => row.id === itemRes.body.data.id));
 
     const m2Search = await request("GET", "/api/pakaian/search?q=Hijau", "musyrifah02@inventaris.test");
     assert.equal(m2Search.status, 200);
-    assert.equal(m2Search.body.data.some((row) => row.id === itemRes.body.data.id), false);
+    assert.equal(m2Search.body.data.some((row) => row.id === itemRes.body.data.id), true);
   });
 
   await t.test("submit -> request revision -> resubmit -> approve workflow", async () => {
     const koordinatorSubmit = await request("POST", `/api/santri/${santriK01.id}/submit`, "koordinator@inventaris.test", {});
     assert.equal(koordinatorSubmit.status, 403);
 
+    // musyrifah02 bukan "pemilik" kamar lagi: akses semua kamar, jadi boleh mengajukan santri K01
     const m2Submit = await request("POST", `/api/santri/${santriK01.id}/submit`, "musyrifah02@inventaris.test", {});
-    assert.equal(m2Submit.status, 403);
-
-    const m1Submit = await request("POST", `/api/santri/${santriK01.id}/submit`, "musyrifah01@inventaris.test", {});
-    assert.equal(m1Submit.status, 200);
-    assert.equal(m1Submit.body.data.status_pendataan, "menunggu_verifikasi");
+    assert.equal(m2Submit.status, 200);
+    assert.equal(m2Submit.body.data.status_pendataan, "menunggu_verifikasi");
 
     const musyrifahVerify = await request("POST", `/api/santri/${santriK01.id}/verify`, "musyrifah01@inventaris.test", {
       status: "disetujui",

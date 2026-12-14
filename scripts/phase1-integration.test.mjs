@@ -110,7 +110,7 @@ test("Phase 1 authorization, scoped reads, and ordinary demo workflows", async (
     }
   });
 
-  await t.test("moving a santri updates room visibility and writes an audit entry", async () => {
+  await t.test("moving a santri updates the room, writes an audit entry, and stays visible to every musyrifah", async () => {
     const admin = "admin@inventaris.test";
     const student = demoRows.find((row) => row.kode === "UJI-001");
     assert.ok(student);
@@ -121,7 +121,7 @@ test("Phase 1 authorization, scoped reads, and ordinary demo workflows", async (
       const moved = await request("PATCH", route, admin, { kamar_id: secondRoom.id });
       assert.equal(moved.status, 200);
       assert.equal(moved.body.data.kamar_id, secondRoom.id);
-      assert.equal((await request("GET", route, "musyrifah01@inventaris.test")).status, 404);
+      assert.equal((await request("GET", route, "musyrifah01@inventaris.test")).status, 200, "musyrifah sees santri in any room");
       assert.equal((await request("GET", route, "musyrifah02@inventaris.test")).status, 200);
 
       const { data, error } = await clients.get(admin).from("audit_log")
@@ -149,35 +149,36 @@ test("Phase 1 authorization, scoped reads, and ordinary demo workflows", async (
     assert.equal(write.status, 403);
   });
 
-  await t.test("musyrifah roster and direct relational reads follow assigned room", async () => {
+  await t.test("musyrifah roster and direct relational reads cover every room", async () => {
     const staffAccounts = ["musyrifah01@inventaris.test", "musyrifah02@inventaris.test", "musyrifah03@inventaris.test"];
-    const ownRows = [];
-    for (let i = 0; i < staffAccounts.length; i++) {
-      const email = staffAccounts[i];
+    const adminRows = await listRoute("/api/santri", "admin@inventaris.test");
+    const adminRoomCodes = [...roomByCode.keys()].sort();
+    const allDemoIds = demoRows.map((r) => r.id).sort();
+    for (const email of staffAccounts) {
       const own = await listRoute("/api/santri", email);
-      const expected = demoIdsByRoom.get(`K0${i + 1}`);
-      assert.deepEqual(own.filter((r) => /^UJI-\d{3}$/.test(r.kode)).map((r) => r.id).sort(), expected.sort());
-      ownRows.push(own);
-      const outside = demoRows.find((r) => !expected.includes(r.id));
-      const detail = await request("GET", `/api/santri/${outside.id}`, email);
-      assert.equal(detail.status, 404, "cross-room detail is hidden");
+      assert.equal(own.length, adminRows.length, "musyrifah sees as many santri as admin");
+      assert.deepEqual(own.map((r) => r.id).sort(), adminRows.map((r) => r.id).sort());
+      assert.deepEqual(own.filter((r) => /^UJI-\d{3}$/.test(r.kode)).map((r) => r.id).sort(), allDemoIds);
+      for (const row of demoRows) {
+        const detail = await request("GET", `/api/santri/${row.id}`, email);
+        assert.equal(detail.status, 200, "detail in any room is readable");
+      }
       const { data, error } = await clients.get(email).from("santri").select("id,kode,kamar_id").like("kode", "UJI-%");
       assert.ok(!error, `authenticated RLS query succeeds: ${error?.message ?? ""}`);
-      assert.ok(data.every((row) => expected.includes(row.id)), "direct authenticated Supabase query is room scoped");
+      assert.deepEqual(data.map((row) => row.id).sort(), allDemoIds, "direct authenticated Supabase query covers every room");
       const rooms = await listRoute("/api/kamar", email);
-      assert.deepEqual(rooms.map((room) => room.kode), [`K0${i + 1}`], "room list contains only assigned room");
+      assert.deepEqual(rooms.map((room) => room.kode).sort(), adminRoomCodes, "room list contains every room");
       const directRooms = await clients.get(email).from("kamar").select("id,kode");
       assert.ok(!directRooms.error);
-      assert.deepEqual(directRooms.data.map((room) => room.kode), [`K0${i + 1}`], "direct room query is assignment scoped");
+      assert.deepEqual(directRooms.data.map((room) => room.kode).sort(), adminRoomCodes, "direct room query covers every room");
     }
-    assert.notDeepEqual(ownRows[0].map((r) => r.id).sort(), ownRows[1].map((r) => r.id).sort());
     const anonClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const anon = await anonClient.from("santri").select("id,kode").limit(1);
     assert.ok(anon.error || anon.data.length === 0, "anonymous domain query returns no santri data");
   });
 
-  await t.test("assignment deletion and inactive profile are enforced and restored", async () => {
-    // This test uses a demo assignment and always restores it in finally.
+  await t.test("assignment management does not change musyrifah access, and inactive profile is enforced and restored", async () => {
+    // This test uses a demo assignment and always restores it in finally. Assignments are admin data only; they no longer gate musyrifah access.
     const adminEmail = "admin@inventaris.test";
     const staff = await listRoute("/api/staff", adminEmail);
     const rooms = await listRoute("/api/kamar", adminEmail);
@@ -190,8 +191,8 @@ test("Phase 1 authorization, scoped reads, and ordinary demo workflows", async (
     assert.equal(removal.status, 200);
     assert.equal(removal.body.data, null);
     try {
-      const nowDenied = await listRoute("/api/santri", "musyrifah01@inventaris.test");
-      assert.equal(nowDenied.filter((r) => /^UJI-\d{3}$/.test(r.kode)).length, 0);
+      const stillAllowed = await listRoute("/api/santri", "musyrifah01@inventaris.test");
+      assert.equal(stillAllowed.filter((r) => /^UJI-\d{3}$/.test(r.kode)).length, demoRows.length, "access remains after assignment removal");
     } finally {
       await request("POST", "/api/penugasan", adminEmail, { user_id: person.user_id, kamar_id: room.id });
     }

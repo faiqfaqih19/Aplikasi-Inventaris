@@ -123,11 +123,12 @@ test("admin dan musyrifah tetap melihat data lengkap sesuai scope", async (t) =>
     }
   });
 
-  await t.test("musyrifah01 hanya melihat K01", async () => {
-    const res = await worker("GET", "/api/dashboard", "m1");
+  await t.test("musyrifah01 melihat seluruh kamar seperti admin", async () => {
+    const [res, adminRes] = await Promise.all([worker("GET", "/api/dashboard", "m1"), worker("GET", "/api/dashboard", "admin")]);
     assert.equal(res.status, 200);
-    assert.equal(res.body.data.rooms.length, 1);
-    assert.equal(res.body.data.rooms[0].kode, "K01");
+    const kode = res.body.data.rooms.map((r) => r.kode);
+    assert.ok(kode.includes("K01") && kode.includes("K02"), `kamar terlihat: ${kode}`);
+    assert.equal(res.body.data.rooms.length, adminRes.body.data.rooms.length);
   });
 });
 
