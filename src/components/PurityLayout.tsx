@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BadgeCheck,
   Bell,
@@ -22,6 +22,33 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { MobileBottomNav } from "./MobileBottomNav";
+
+// dvh tracks browser chrome; visualViewport also tracks keyboards that overlay layout.
+export function usePanelViewport() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = ref.current;
+    const viewport = window.visualViewport;
+    if (!panel || !viewport) return;
+    const update = () => {
+      if (viewport.scale !== 1 || viewport.height >= window.innerHeight) {
+        panel.style.removeProperty("--panel-height");
+        panel.style.removeProperty("--panel-top");
+        return;
+      }
+      panel.style.setProperty("--panel-height", `${viewport.height}px`);
+      panel.style.setProperty("--panel-top", `${viewport.offsetTop}px`);
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
+  return ref;
+}
 
 export type NavKey =
   | "dashboard"
@@ -312,6 +339,11 @@ export function PurityLayout({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  const headerSurface = scrolled
+    ? "md:border-[color:var(--inv-mist)] md:bg-[color-mix(in_srgb,var(--inv-cream)_90%,transparent)] md:shadow-[0_7px_23px_rgba(45,58,71,0.10)] md:backdrop-blur-xl md:[@media(prefers-reduced-transparency:reduce)]:bg-[color:var(--inv-cream)] md:[@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
+    : "border-transparent";
+  const mobileIconButton = "grid min-h-[44px] min-w-[44px] place-items-center rounded-lg text-subtle hover:text-ink focus-visible:outline-offset-[-2px]";
+
   return (
     <div className="min-h-screen bg-page text-ink">
       <aside className="inventaris-rail fixed inset-y-3 left-2 hidden w-[252px] px-3 py-4 xl:block">
@@ -325,128 +357,119 @@ export function PurityLayout({
         />
       </aside>
 
-      <main className="px-4 pb-24 sm:px-6 xl:ms-[275px] xl:pe-8 xl:pb-8">
-        <header
-          className={[
-            "sticky top-3 z-30 mb-6 rounded-card px-3 py-2.5 transition sm:px-4",
-            scrolled
-              ? "border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-cream)_86%,transparent)] [@media(prefers-reduced-transparency:reduce)]:bg-[color:var(--inv-cream)] [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none shadow-[0_7px_23px_rgba(45,58,71,0.10)] backdrop-blur-xl"
-              : "border border-transparent",
-          ].join(" ")}
-        >
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted">
-                  Halaman <span className="text-ink">/ {title}</span>
-                </p>
-                <h1 className="text-lg font-bold leading-tight text-ink">{title}</h1>
-              </div>
-              <div className="flex items-center gap-1 md:hidden">
-                <button
-                  type="button"
-                  onClick={onRefresh}
-                  disabled={busy}
-                  aria-label="Muat ulang data"
-                  className="rounded-lg p-2 text-subtle hover:text-ink"
-                >
-                  <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenAttention}
-                  aria-label="Notifikasi tindak lanjut"
-                  className="relative rounded-lg p-2 text-subtle hover:text-ink"
-                >
-                  <Bell size={16} />
-                  {hasAttention && (
-                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[color:var(--inv-rose)] ring-2 ring-[color:var(--inv-cream)]" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  aria-label="Keluar"
-                  className="rounded-lg p-2 text-subtle hover:text-[#773e48]"
-                >
-                  <LogOut size={16} />
-                </button>
-              </div>
+      <main className="px-4 pb-[calc(max(6rem,96px)+env(safe-area-inset-bottom))] max-md:pt-[env(safe-area-inset-top)] sm:px-6 xl:ms-[275px] xl:pe-8 xl:pb-8 [&_[id]]:scroll-mt-[calc(72px+env(safe-area-inset-top))] md:[&_[id]]:scroll-mt-[96px]">
+        <header className={`contents md:sticky md:top-3 md:z-30 md:mb-6 md:flex md:items-center md:justify-between md:gap-3 md:rounded-card md:border md:px-4 md:py-2.5 md:transition ${headerSurface}`}>
+          <div className={`sticky top-[env(safe-area-inset-top)] z-30 flex min-w-0 items-center justify-between gap-2 rounded-card border px-2 py-2 md:static md:rounded-none md:border-0 md:p-0 ${scrolled ? "max-md:border-[color:var(--inv-mist)] max-md:bg-[color:var(--inv-cream)] max-md:shadow-card" : "border-transparent max-md:bg-[color:var(--inv-cream)]"}`}>
+            <div className="min-w-0">
+              <p className="hidden text-[12px] text-muted md:block">
+                Halaman <span className="text-ink">/ {title}</span>
+              </p>
+              <h1 className="truncate text-[18px] font-bold leading-tight text-ink">{title}</h1>
             </div>
-
-            <div className="flex items-center gap-2 md:gap-3">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onSearchSubmit();
-                }}
-                className="flex h-10 flex-1 items-center gap-2 rounded-card border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 text-xs focus-within:border-[color:var(--inv-lagoon)] md:w-[230px] md:flex-none"
+            <div className="flex shrink-0 items-center md:hidden">
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={busy}
+                aria-label="Muat ulang data"
+                className={mobileIconButton}
               >
-                <Search size={15} className="shrink-0 text-ink" />
-                <input
-                  type="search"
-                  placeholder="Cari santri atau kode…"
-                  value={searchQuery}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                  className="w-full bg-transparent text-ink placeholder:text-muted focus:outline-none"
-                />
-              </form>
-              {onOpenQuickJump && (
-                <button
-                  type="button"
-                  onClick={onOpenQuickJump}
-                  title="Loncat cepat database (⌘K / Ctrl+K)"
-                  aria-label="Loncat cepat database"
-                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-card border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-2.5 text-xs font-bold text-subtle transition hover:border-[color:var(--inv-lagoon)] hover:text-ink"
-                >
-                  <Database size={14} className="text-[color:var(--inv-lagoon)]" />
-                  <span className="hidden sm:inline">Loncat</span>
-                  <kbd className="rounded bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-1.5 py-0.5 font-sans text-[12px] font-bold text-muted">
-                    ⌘K
-                  </kbd>
-                </button>
-              )}
-              <div className="hidden items-center gap-1 md:flex">
-                <span
-                  title={`${userName} (${userRoleLabel})`}
-                  className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-subtle"
-                >
-                  <UserRound size={15} />
-                  <span className="max-w-[140px] truncate">{userName}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={onRefresh}
-                  disabled={busy}
-                  title="Muat ulang data"
-                  aria-label="Muat ulang data"
-                  className="rounded-lg p-2 text-subtle hover:text-ink"
-                >
-                  <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenAttention}
-                  title="Notifikasi tindak lanjut"
-                  aria-label="Notifikasi tindak lanjut"
-                  className="relative rounded-lg p-2 text-subtle hover:text-ink"
-                >
-                  <Bell size={16} />
-                  {hasAttention && (
-                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[color:var(--inv-rose)] ring-2 ring-[color:var(--inv-cream)]" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  title="Keluar dari akun"
-                  aria-label="Keluar"
-                  className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-bold text-subtle hover:text-[#773e48]"
-                >
-                  <LogOut size={15} />
-                  Keluar
-                </button>
-              </div>
+                <RefreshCw size={18} className={busy ? "animate-spin" : ""} />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenAttention}
+                aria-label="Notifikasi tindak lanjut"
+                className={`${mobileIconButton} relative`}
+              >
+                <Bell size={18} />
+                {hasAttention && (
+                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[color:var(--inv-rose)] ring-2 ring-[color:var(--inv-cream)]" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                aria-label="Keluar"
+                className={mobileIconButton}
+              >
+                <LogOut size={18} />
+              </button>
+            </div>
+          </div>
+          <div className="mb-4 flex items-center gap-2 md:mb-0 md:gap-3">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSearchSubmit();
+              }}
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-card border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 focus-within:border-[color:var(--inv-lagoon)] md:w-[200px] md:flex-none lg:w-[230px]"
+            >
+              <Search size={15} className="shrink-0 text-ink" />
+              <input
+                type="search"
+                aria-label="Cari santri atau kode…"
+                placeholder="Cari santri atau kode…"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                className="h-[44px] w-full min-w-0 bg-transparent text-ink placeholder:text-muted focus:outline-none [font-size:16px] md:[font-size:12px]"
+              />
+            </form>
+            {onOpenQuickJump && (
+              <button
+                type="button"
+                onClick={onOpenQuickJump}
+                title="Loncat cepat database (⌘K / Ctrl+K)"
+                aria-label="Loncat cepat database"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-card border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-2.5 text-[12px] font-bold text-subtle transition hover:border-[color:var(--inv-lagoon)] hover:text-ink"
+              >
+                <Database size={18} className="text-[color:var(--inv-lagoon)]" />
+                <span className="hidden lg:inline">Loncat</span>
+                <kbd className="hidden rounded bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-1.5 py-0.5 font-sans text-[12px] font-bold text-muted lg:inline">
+                  ⌘K
+                </kbd>
+              </button>
+            )}
+            <div className="hidden items-center gap-1 md:flex">
+              <span
+                title={`${userName} (${userRoleLabel})`}
+                className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-subtle"
+              >
+                <UserRound size={15} />
+                <span className="max-w-[140px] truncate">{userName}</span>
+              </span>
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={busy}
+                title="Muat ulang data"
+                aria-label="Muat ulang data"
+                className="rounded-lg p-2 text-subtle hover:text-ink"
+              >
+                <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenAttention}
+                title="Notifikasi tindak lanjut"
+                aria-label="Notifikasi tindak lanjut"
+                className="relative rounded-lg p-2 text-subtle hover:text-ink"
+              >
+                <Bell size={16} />
+                {hasAttention && (
+                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[color:var(--inv-rose)] ring-2 ring-[color:var(--inv-cream)]" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                title="Keluar dari akun"
+                aria-label="Keluar"
+                className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-bold text-subtle hover:text-[#773e48]"
+              >
+                <LogOut size={15} />
+                Keluar
+              </button>
             </div>
           </div>
         </header>
@@ -454,7 +477,7 @@ export function PurityLayout({
         {!isOnline && (
           <div
             role="alert"
-            className="mb-4 flex items-center gap-3 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 shadow-card"
+            className="mb-4 flex items-center gap-3 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] font-medium text-amber-900 shadow-card"
           >
             <WifiOff size={16} className="shrink-0 text-amber-700" />
             <span>
@@ -466,9 +489,9 @@ export function PurityLayout({
 
         {children}
 
-        <footer className="mt-8 flex flex-col gap-1 text-center text-xs text-muted sm:flex-row sm:justify-between">
+        <footer className="mt-8 flex flex-col gap-1 text-center text-[12px] text-subtle md:flex-row md:justify-between">
           <span>© 2026 Inventaris Pakaian Santri</span>
-          <span>Tampilan berbasis Purity UI Dashboard (Creative Tim, MIT)</span>
+          <span className="hidden md:inline">Tampilan berbasis Purity UI Dashboard (Creative Tim, MIT)</span>
         </footer>
       </main>
 

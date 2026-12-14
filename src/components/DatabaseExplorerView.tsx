@@ -132,7 +132,7 @@ export function DatabaseExplorerView({
   }
 
   return (
-    <section className="database-explorer" aria-label="Penjelajah Database">
+    <section className="database-explorer min-w-0" aria-label="Penjelajah Database">
       <header className="card" style={{ padding: "1.25rem", marginBottom: "1rem" }}>
         <h2>Penjelajah Database</h2>
         {overview && (
@@ -142,11 +142,11 @@ export function DatabaseExplorerView({
           </div>
         )}
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-          <button type="button" className="button primary" disabled={!token || loading} onClick={() => void loadOverview(onGlobalRefresh)}>
+          <button type="button" className="button primary min-h-[44px]" disabled={!token || loading} onClick={() => void loadOverview(onGlobalRefresh)}>
             {token && loading ? "Memperbarui…" : "Perbarui Data"}
           </button>
           {DATASETS.map(({ id, label }) => (
-            <button key={id} type="button" className="button secondary" disabled={!overview || !!exportingDataset} onClick={() => void exportCsv(id)}>
+            <button key={id} type="button" className="button secondary min-h-[44px]" disabled={!overview || !!exportingDataset} onClick={() => void exportCsv(id)}>
               {exportingDataset === id ? `Mengunduh ${label}…` : `Unduh CSV ${label}`}
             </button>
           ))}
@@ -160,7 +160,7 @@ export function DatabaseExplorerView({
 
       {overview && (
         <>
-          <div className="database-kpis" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(10rem, 1fr))", gap: "1rem", marginBottom: "1rem" }}>
+          <div className="database-kpis" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 10rem), 1fr))", gap: "1rem", marginBottom: "1rem" }}>
             {[
               ["Total Santri", number.format(overview.summary.total_santri), `${number.format(overview.summary.total_kamar)} kamar`],
               ["Pakaian Aktif", number.format(overview.summary.total_pakaian_aktif), `${number.format(overview.summary.total_kategori_aktif)} kategori aktif`],
@@ -170,7 +170,7 @@ export function DatabaseExplorerView({
               <article className="card" key={label} style={{ padding: "1rem" }}>
                 <h3>{label}</h3>
                 <strong style={{ display: "block", fontSize: "1.4rem" }}>{value}</strong>
-                <small>{detail}</small>
+                <small className="text-[12px]">{detail}</small>
               </article>
             ))}
           </div>
@@ -192,7 +192,7 @@ export function DatabaseExplorerView({
                   aria-selected={activeTab === id}
                   aria-controls={`database-panel-${id}`}
                   tabIndex={activeTab === id ? 0 : -1}
-                  className={activeTab === id ? "queue-tab active" : "queue-tab"}
+                  className={activeTab === id ? "queue-tab active min-h-[44px]" : "queue-tab min-h-[44px]"}
                   onClick={() => setActiveTab(id)}
                   onKeyDown={(event) => {
                     const next = event.key === "Home" ? 0

@@ -1,3 +1,5 @@
+import { X } from "lucide-react";
+import { usePanelViewport } from "./PurityLayout";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { PENDATAAN_STATUS_LABEL } from "../lib/database-types";
 import type { PendataanStatus } from "../lib/database-types";
@@ -41,9 +43,11 @@ export function GlobalQuickJump({ open, ...props }: GlobalQuickJumpProps) {
 }
 
 function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSelectStudent, onSelectRoom, onSelectPage }: Omit<GlobalQuickJumpProps, "open">) {
+  const viewportRef = usePanelViewport();
   const titleId = useId();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [categoryInfo, setCategoryInfo] = useState("");
@@ -95,7 +99,7 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
 
   useEffect(() => {
     const previousFocus = document.activeElement;
-    inputRef.current?.focus();
+    (window.matchMedia("(pointer: coarse)").matches ? closeRef.current : inputRef.current)?.focus({ preventScroll: true });
     return () => {
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
     };
@@ -119,14 +123,15 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-start justify-center bg-[color-mix(in_srgb,var(--inv-lagoon)_55%,transparent)] p-4 pt-[min(12vh,5rem)]"
+      ref={viewportRef}
+      className="fixed inset-x-0 top-[var(--panel-top,0px)] z-[80] flex h-[var(--panel-height,100dvh)] items-start justify-center bg-[color-mix(in_srgb,var(--inv-lagoon)_55%,transparent)] px-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))] sm:px-4 sm:pt-[min(12dvh,5rem)]"
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex max-h-[80dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] text-[color:var(--inv-lagoon)] shadow-2xl"
+        className="flex max-h-full min-w-0 w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] text-[color:var(--inv-lagoon)] shadow-2xl"
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -134,12 +139,17 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
             onClose();
           } else if (event.key === "Tab") {
             event.preventDefault();
-            inputRef.current?.focus();
+            (event.target === inputRef.current ? closeRef.current : inputRef.current)?.focus();
           }
         }}
       >
-        <h2 id={titleId} className="sr-only">Pencarian Cepat</h2>
-        <div className="flex items-center gap-2 border-b border-[color:var(--inv-mist)] px-4 py-3">
+        <header className="shrink-0 border-b border-[color:var(--inv-mist)] p-2.5 sm:px-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id={titleId} className="px-1 text-[18px] font-bold">Pencarian Cepat</h2>
+            <button ref={closeRef} type="button" aria-label="Tutup pencarian cepat" onClick={onClose} className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-lg text-subtle hover:bg-[color-mix(in_srgb,var(--inv-blush)_50%,var(--inv-cream))]">
+              <X size={20} />
+            </button>
+          </div>
           <input
             ref={inputRef}
             role="combobox"
@@ -148,7 +158,7 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
             aria-controls={listId}
             aria-expanded="true"
             aria-activedescendant={activeResult ? optionId(currentIndex) : undefined}
-            placeholder="Cari halaman, kamar, santri, kategori…"
+            placeholder="Cari di pusat data…"
             autoComplete="off"
             value={query}
             onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); setCategoryInfo(""); }}
@@ -165,11 +175,10 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
                 select(activeResult);
               }
             }}
-            className="min-w-0 flex-1 rounded-lg px-2 py-2 text-sm focus-visible:outline focus-visible:outline-[#773e48]"
+            className="mt-1 min-h-[44px] w-full rounded-lg border border-[color:var(--inv-mist)] px-3 [font-size:16px]"
           />
-          <button type="button" tabIndex={-1} aria-label="Tutup pencarian cepat" onClick={onClose} className="rounded border border-[color:var(--inv-mist)] px-2 py-1 text-xs text-[#465565] hover:bg-[color-mix(in_srgb,var(--inv-blush)_50%,var(--inv-cream))]">Esc</button>
-        </div>
-        <div className="min-h-0 overflow-y-auto p-2">
+        </header>
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-2">
           <div id={listId} role="listbox" aria-label="Hasil pencarian">
             {groups.map(({ kind, label }) => {
               const groupResults = results.flatMap((result, index) => result.kind === kind ? [{ result, index }] : []);
@@ -177,20 +186,20 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
               const headingId = `${listId}-${kind}`;
               return (
                 <div key={kind} role="group" aria-labelledby={headingId} className="mb-1">
-                  <div id={headingId} className="px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[#465565]">{label}</div>
+                  <div id={headingId} className="px-3 py-1 text-[12px] font-semibold text-subtle">{label}</div>
                   {groupResults.map(({ result, index }) => (
                     <div
                       key={result.id}
                       id={optionId(index)}
                       role="option"
                       aria-selected={index === currentIndex}
-                      onPointerMove={() => setActiveIndex(index)}
+                      onPointerMove={(event) => { if (event.pointerType === "mouse") setActiveIndex(index); }}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => select(result)}
-                      className={`cursor-pointer rounded-lg px-3 py-2 text-sm ${index === currentIndex ? "bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-[color:var(--inv-lagoon)]" : "text-[color:var(--inv-lagoon)]"}`}
+                      className={`flex min-h-[44px] cursor-pointer flex-col justify-center rounded-lg px-3 py-2 text-sm [overflow-wrap:anywhere] ${index === currentIndex ? "bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-[color:var(--inv-lagoon)]" : "text-[color:var(--inv-lagoon)]"}`}
                     >
                       <div className="font-medium">{result.label}</div>
-                      {result.description && <div className="text-xs text-[#465565]">{result.description}</div>}
+                      {result.description && <div className="text-[12px] text-subtle">{result.description}</div>}
                     </div>
                   ))}
                 </div>
@@ -199,9 +208,9 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
           </div>
           {!results.length && <p role="status" className="px-3 py-5 text-sm text-[#465565]">Tidak ada hasil.</p>}
         </div>
-        <footer className="border-t border-[color:var(--inv-mist)] px-4 py-2 text-xs text-[#465565]">
-          {categoryInfo && <p role="status" className="mb-1 text-[color:var(--inv-lagoon)]">{categoryInfo}</p>}
-          <p>↑ ↓ Pilih · Enter Buka · Esc Tutup</p>
+        <footer className={`${categoryInfo ? "block" : "hidden"} shrink-0 border-t border-[color:var(--inv-mist)] px-4 py-2 text-[12px] text-subtle lg:block`}>
+          {categoryInfo && <p role="status" className="text-ink [overflow-wrap:anywhere]">{categoryInfo}</p>}
+          <p className="hidden lg:block">↑ ↓ Pilih · Enter Buka · Esc Tutup</p>
         </footer>
       </section>
     </div>

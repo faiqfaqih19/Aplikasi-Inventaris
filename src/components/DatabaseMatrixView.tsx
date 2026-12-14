@@ -9,7 +9,7 @@ export type DatabaseMatrixViewProps = {
   exporting: boolean;
 };
 
-const controlClass = "w-full rounded-box border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 py-2 text-sm text-ink";
+const controlClass = "min-h-[44px] min-w-0 w-full rounded-box border border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] px-3 py-2 text-sm text-ink";
 const countClass = "inline-flex min-w-9 items-center justify-center rounded-box px-2 py-1 text-sm tabular-nums";
 
 export function DatabaseMatrixView({
@@ -55,7 +55,7 @@ export function DatabaseMatrixView({
   return (
     <section className="card min-w-0 space-y-5 p-4 sm:p-6" aria-label="Matriks pakaian santri">
       <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="block space-y-1 text-sm font-semibold text-ink">
+        <label className="block min-w-0 space-y-1 text-sm font-semibold text-ink">
           <span>Cari santri</span>
           <span className="relative block">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
@@ -68,21 +68,21 @@ export function DatabaseMatrixView({
             />
           </span>
         </label>
-        <label className="block space-y-1 text-sm font-semibold text-ink">
+        <label className="block min-w-0 space-y-1 text-sm font-semibold text-ink">
           <span>Kamar</span>
           <select className={controlClass} value={roomId} onChange={(event) => setRoomId(event.target.value)}>
             <option value="">Semua kamar</option>
             {overview.kamar.map((room) => <option key={room.id} value={room.id}>{room.nama} ({room.kode})</option>)}
           </select>
         </label>
-        <label className="block space-y-1 text-sm font-semibold text-ink">
+        <label className="block min-w-0 space-y-1 text-sm font-semibold text-ink">
           <span>Fokus Kategori Kosong</span>
           <select className={controlClass} value={emptyCategoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={!categories.length}>
             <option value="">Tanpa fokus</option>
             {categories.map((category) => <option key={category.id} value={category.id}>{category.nama}</option>)}
           </select>
         </label>
-        <button type="button" className="button primary inline-flex items-center justify-center gap-2" disabled={exporting} onClick={() => onExportMatrixCsv(roomId || undefined)}>
+        <button type="button" className="button primary min-h-[44px] inline-flex items-center justify-center gap-2" disabled={exporting} onClick={() => onExportMatrixCsv(roomId || undefined)}>
           <Download aria-hidden="true" className="size-4 shrink-0" />
           {exporting ? "Mengekspor…" : "Ekspor Matriks CSV"}
         </button>
@@ -103,7 +103,7 @@ export function DatabaseMatrixView({
                   key={category.id}
                   type="button"
                   aria-pressed={selected}
-                  className={`rounded-box border px-3 py-2 text-left text-sm ${selected ? "border-[color:var(--inv-lagoon)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))]" : "border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] hover:border-[color:var(--inv-lagoon)]"}`}
+                  className={`min-h-[44px] rounded-box border px-3 py-2 text-left text-sm ${selected ? "border-[color:var(--inv-lagoon)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))]" : "border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] hover:border-[color:var(--inv-lagoon)]"}`}
                   onClick={() => setCategoryId(selected ? "" : category.id)}
                 >
                   <span className="block font-semibold text-ink">{category.nama}</span>
@@ -116,12 +116,13 @@ export function DatabaseMatrixView({
         ) : <p className="text-sm text-muted">Tidak ada kategori aktif.</p>}
       </div>
 
-      <div className="overflow-x-auto rounded-box border border-[color:var(--inv-mist)]" role="region" aria-label="Heatmap kategori pakaian" tabIndex={0}>
+      <p className="text-[12px] text-subtle md:hidden">Geser untuk melihat kolom lain.</p>
+      <div className="table-scroll max-w-full overflow-x-auto rounded-box border border-[color:var(--inv-mist)]" role="region" aria-label="Heatmap kategori pakaian" tabIndex={0}>
         <table className="w-full border-separate border-spacing-0 text-sm text-ink">
           <caption className="sr-only">Jumlah pakaian aktif per santri dan kategori</caption>
           <thead className="bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))]">
             <tr>
-              <th scope="col" className="sticky left-0 z-10 bg-[color:var(--inv-cream)] min-w-36 border-b border-r border-[color:var(--inv-mist)] px-3 py-3 text-left">Santri &amp; Kamar</th>
+              <th scope="col" className="sticky left-0 z-10 bg-[color:var(--inv-cream)] w-36 min-w-36 border-b border-r border-[color:var(--inv-mist)] px-3 py-3 text-left">Santri &amp; Kamar</th>
               {categories.map((category) => <th key={category.id} scope="col" className="min-w-24 border-b border-[color:var(--inv-mist)] px-3 py-3 text-center">{category.nama}</th>)}
               <th scope="col" className="whitespace-nowrap border-b border-[color:var(--inv-mist)] px-3 py-3">Total Pakaian</th>
               <th scope="col" className="whitespace-nowrap border-b border-[color:var(--inv-mist)] px-3 py-3">Foto Siap</th>
@@ -132,10 +133,10 @@ export function DatabaseMatrixView({
             {rows.map(({ student, counts, filled }) => (
               <tr key={student.id} className="cursor-pointer hover:bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] focus-within:bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))]" onClick={() => onInspectStudent(student.id)}>
                 <th scope="row" className="sticky left-0 z-10 bg-[color:var(--inv-cream)] border-b border-r border-[color:var(--inv-mist)] px-3 py-2 text-left">
-                  <button type="button" className="text-left font-semibold text-ink hover:underline" aria-label={`Lihat detail ${student.nama} (${student.kode})`}>
+                  <button type="button" className="min-h-[44px] min-w-[44px] max-w-36 wrap-anywhere text-left font-semibold text-ink hover:underline" aria-label={`Lihat detail ${student.nama} (${student.kode})`}>
                     {student.nama}
                   </button>
-                  <span className="block text-xs font-normal text-muted">{student.kode} · {student.kamar_nama}</span>
+                  <span className="block text-[12px] font-normal text-muted">{student.kode} · {student.kamar_nama}</span>
                 </th>
                 {categories.map((category, index) => {
                   const count = counts[index] ?? 0;

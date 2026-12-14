@@ -441,15 +441,15 @@ export function StudentGallery({
   ).length;
 
   return (
-    <div className="gallery-view">
-      <div className="gallery-top-bar">
-        <button type="button" className="button secondary" onClick={onBack}>
+    <div className="gallery-view [&_button]:min-h-[44px] [&_.text-xs]:text-[12px]">
+      <div className="gallery-top-bar max-md:[&>button]:w-full">
+        <button type="button" className="button secondary min-h-[44px] min-w-[44px]" onClick={onBack}>
           ← <span>Kembali ke Daftar Santri</span>
         </button>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>button]:grow">
           <button
             type="button"
-            className="button secondary inline-flex items-center gap-1.5"
+            className="button secondary min-h-[44px] inline-flex items-center gap-1.5"
             aria-expanded={showQr}
             onClick={() => setShowQr((prev) => !prev)}
           >
@@ -457,12 +457,12 @@ export function StudentGallery({
             <span>QR Identitas</span>
           </button>
           {canRecord && onQuickPhoto && (
-            <button type="button" className="button primary" onClick={onQuickPhoto}>
+            <button type="button" className="button primary min-h-[44px] min-w-[44px]" onClick={onQuickPhoto}>
               ＋ <span>Input Foto Pakaian</span>
             </button>
           )}
           {canRecord && (
-            <button type="button" className={onQuickPhoto ? "button secondary" : "button primary"} onClick={openCreate}>
+            <button type="button" className={onQuickPhoto ? "button secondary min-h-[44px]" : "button primary min-h-[44px]"} onClick={openCreate}>
               ＋ <span>Tambah pakaian</span>
             </button>
           )}
@@ -470,10 +470,10 @@ export function StudentGallery({
       </div>
 
       <section className="panel student-banner">
-        <div className="table-person">
-          <span className="student-avatar large">{student.nama.charAt(0)}</span>
-          <div>
-            <h2>{student.nama}</h2>
+        <div className="table-person min-w-0! break-words">
+          <span className="student-avatar large shrink-0">{student.nama.charAt(0)}</span>
+          <div className="min-w-0">
+            <h2 className="break-words">{student.nama}</h2>
             <p className="student-meta">
               <strong>{student.kode}</strong> · Kelas {student.kelas || "—"} · {roomName}
             </p>
@@ -521,7 +521,7 @@ export function StudentGallery({
       {error && !modalOpen && (
         <div className="alert error" role="alert">
           <span>{error}</span>
-          <button type="button" onClick={() => void loadItems()}>
+          <button type="button" className="min-h-[44px]" onClick={() => void loadItems()}>
             Coba lagi
           </button>
         </div>
@@ -532,7 +532,7 @@ export function StudentGallery({
         </div>
       )}
 
-      <div className="toolbar">
+      <div className="toolbar [&>select]:min-h-[44px] [&>select]:min-w-0">
         <select
           aria-label="Filter kategori pakaian"
           value={filterCategory}
@@ -570,18 +570,18 @@ export function StudentGallery({
                 : "Santri ini belum memiliki catatan pakaian."}
             </p>
             {canRecord && (onQuickPhoto ? (
-              <button type="button" className="button primary" onClick={onQuickPhoto}>
+              <button type="button" className="button primary min-h-[44px] min-w-[44px]" onClick={onQuickPhoto}>
                 ＋ Input Foto Pakaian
               </button>
             ) : (
-              <button type="button" className="button primary" onClick={openCreate}>
+              <button type="button" className="button primary min-h-[44px] min-w-[44px]" onClick={openCreate}>
                 ＋ Tambah pakaian pertama
               </button>
             ))}
           </div>
         </section>
       ) : (
-        <div className="clothing-grid">
+        <div className="clothing-grid max-md:grid-cols-1!">
           {filteredItems.map((item) => {
             const latestPhoto =
               item.foto_pakaian?.find((f) => f.status_upload === "ready") ||
@@ -597,10 +597,10 @@ export function StudentGallery({
                     token={token}
                     alt={`${categoryName(item.kategori_id)} - ${student.nama}`}
                   />
-                  <span className="category-badge">{categoryName(item.kategori_id)}</span>
+                  <span className="category-badge max-w-[calc(100%-20px)] break-words">{categoryName(item.kategori_id)}</span>
                 </div>
                 <div className="clothing-body">
-                  <div className="clothing-details">
+                  <div className="clothing-details break-words [&>div]:min-w-0">
                     <div>
                       <small>Warna</small>
                       <strong>{item.warna || item.warna_ai || "—"}</strong>
@@ -611,11 +611,11 @@ export function StudentGallery({
                     </div>
                   </div>
                   {item.ciri_khusus && (
-                    <p className="clothing-note">
+                    <p className="clothing-note break-words [&>small]:text-[12px]">
                       <small>Ciri khusus:</small> {item.ciri_khusus}
                     </p>
                   )}
-                  <div className="clothing-foot">
+                  <div className="clothing-foot flex-wrap">
                     <span className="photo-meta">
                       {latestPhoto
                         ? `${formatBytes(latestPhoto.size_bytes)} · ${
@@ -628,26 +628,26 @@ export function StudentGallery({
                         : "Tanpa foto"}
                     </span>
                     {canRecord && (
-                      <div className="clothing-actions">
+                      <div className="clothing-actions flex-wrap max-md:w-full max-md:[&>button]:grow">
                         {canRecord && (
                           <>
                             <button
                               type="button"
-                              className="text-button"
+                              className="text-button min-h-[44px] min-w-[44px]"
                               onClick={() => openEdit(item)}
                             >
                               Ubah
                             </button>
                             <button
                               type="button"
-                              className="text-button"
+                              className="text-button min-h-[44px] min-w-[44px]"
                               onClick={() => void toggleArchive(item)}
                             >
                               {item.status === "aktif" ? "Arsipkan" : "Aktifkan"}
                             </button>
                             <button
                               type="button"
-                              className="text-button danger-text"
+                              className="text-button danger-text min-h-[44px] min-w-[44px]"
                               disabled={Boolean(deletingItemId) || Boolean(deletingPhotoId)}
                               onClick={() => void deleteItem(item)}
                             >
@@ -658,7 +658,7 @@ export function StudentGallery({
                         {latestPhoto && (
                           <button
                             type="button"
-                            className="text-button danger-text"
+                            className="text-button danger-text min-h-[44px] min-w-[44px]"
                             disabled={Boolean(deletingPhotoId)}
                             onClick={() => void deletePhoto(latestPhoto)}
                           >
@@ -678,7 +678,7 @@ export function StudentGallery({
       {modalOpen && (
         <div className="modal-backdrop" role="presentation" onClick={closeModal}>
           <section
-            className="modal"
+            className="modal [&_input:not([type=checkbox])]:min-h-[44px] [&_select]:min-h-[44px]"
             role="dialog"
             ref={modalRef}
             tabIndex={-1}
@@ -686,8 +686,8 @@ export function StudentGallery({
             aria-label={editingItem ? "Ubah pakaian" : "Tambah pakaian"}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="modal-head">
-              <div>
+            <div className="modal-head gap-3 break-words">
+              <div className="min-w-0">
                 <h2>{editingItem ? "Ubah Data Pakaian" : "Tambah Pakaian Baru"}</h2>
                 <p>
                   Santri: <strong>{student.nama}</strong> ({student.kode} · {roomName})
@@ -695,14 +695,14 @@ export function StudentGallery({
               </div>
               <button
                 type="button"
-                className="icon-button"
+                className="icon-button min-h-[44px] min-w-[44px] shrink-0"
                 aria-label="Tutup"
                 onClick={closeModal}
               >
                 ×
               </button>
             </div>
-            {showRules ? <ClothingRules onContinue={continueCreate} categories={categories} reminderKey={`staff:${student.id}`} /> : <form onSubmit={handleSave}>
+            {showRules ? <div className="[&_button]:min-h-[44px]"><ClothingRules onContinue={continueCreate} categories={categories} reminderKey={`staff:${student.id}`} /></div> : <form onSubmit={handleSave}>
               <div className="modal-body">
                 {error && <div className="alert error">{error}</div>}
                 {!editingItem && !currentInventory && loading && <p role="status">Memeriksa ketersediaan kategori…</p>}
@@ -780,17 +780,17 @@ export function StudentGallery({
                   )}
                 </div>
               </div>
-              <div className="modal-actions">
+              <div className="modal-actions flex-wrap [&_button]:min-h-[44px]">
                 <button
                   type="button"
-                  className="button secondary"
+                  className="button secondary min-h-[44px] min-w-[44px]"
                   onClick={closeModal}
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="button primary"
+                  className="button primary min-h-[44px] min-w-[44px]"
                   disabled={saving || compressing || !formCategoryId}
                 >
                   {saving ? "Menyimpan…" : "Simpan pakaian"}

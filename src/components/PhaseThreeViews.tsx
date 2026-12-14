@@ -282,16 +282,46 @@ export function VerificationQueue({
     { id: "terverifikasi", label: "Terverifikasi" },
   ];
 
+  const actions = (s: StudentSummary) => (
+    <div className="flex flex-wrap gap-2 max-md:[&>button]:grow md:justify-end">
+      <button
+        type="button"
+        className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]!"
+        onClick={() => onOpenStudent(s.id)}
+      >
+        Buka galeri
+      </button>
+      {canVerify && s.status_pendataan !== "terverifikasi" && (
+        <button
+          type="button"
+          className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]!"
+          onClick={() => openActionModal(s, "disetujui")}
+        >
+          Setujui
+        </button>
+      )}
+      {canVerify && s.status_pendataan !== "perlu_perbaikan" && (
+        <button
+          type="button"
+          className="text-button danger-text min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]!"
+          onClick={() => openActionModal(s, "perlu_perbaikan")}
+        >
+          Minta perbaikan
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className="phase3-stack">
-      <div className="queue-tabs" role="tablist" aria-label="Filter status verifikasi">
+      <div className="queue-tabs max-md:[&>button]:grow" role="tablist" aria-label="Filter status verifikasi">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
             aria-selected={activeTab === tab.id}
-            className={activeTab === tab.id ? "queue-tab active" : "queue-tab"}
+            className={activeTab === tab.id ? "queue-tab active min-h-[44px]" : "queue-tab min-h-[44px]"}
             onClick={() => {
               setActiveTab(tab.id);
               setError("");
@@ -303,10 +333,11 @@ export function VerificationQueue({
         ))}
       </div>
 
-      <div className="toolbar">
-        <div className="search-box">
+      <div className="toolbar flex-wrap [&>select]:min-h-[44px] [&>select]:min-w-0">
+        <div className="search-box min-h-[44px] min-w-0 max-md:w-full">
           <span>⌕</span>
           <input
+            className="min-h-[44px] min-w-0"
             aria-label="Cari santri di antrean verifikasi"
             placeholder="Cari nama, kode, kelas…"
             value={query}
@@ -327,7 +358,7 @@ export function VerificationQueue({
         </select>
         <button
           type="button"
-          className="button subtle"
+          className="button subtle min-h-[44px] min-w-[44px]"
           onClick={() => void onRefresh()}
         >
           ↻ <span>Perbarui</span>
@@ -346,7 +377,7 @@ export function VerificationQueue({
       )}
 
       <section className="panel table-panel">
-        <div className="panel-head">
+        <div className="panel-head flex-wrap gap-3">
           <div>
             <h2>Antrean Verifikasi</h2>
             <p>
@@ -369,76 +400,71 @@ export function VerificationQueue({
             </p>
           </div>
         ) : (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>IDENTITAS SANTRI</th>
-                  <th>KELAS</th>
-                  <th>KAMAR</th>
-                  <th>STATUS</th>
-                  <th aria-label="Tindakan" />
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((s) => (
-                  <tr key={s.id}>
-                    <td>
-                      <button
-                        type="button"
-                        className="table-person-button"
-                        onClick={() => onOpenStudent(s.id)}
-                      >
-                        <span className="table-person">
-                          <span className="student-avatar">{s.nama.charAt(0)}</span>
-                          <span>
-                            <strong>{s.nama}</strong>
-                            <small>{s.kode}</small>
+          <>
+            <ul className="m-0 grid list-none gap-3 p-3 md:hidden" aria-label="Antrean verifikasi">
+              {filtered.map((s) => (
+                <li key={s.id} className="min-w-0 rounded-lg border border-[var(--inv-mist)] p-3 text-ink">
+                  <button type="button" className="flex min-h-[44px] w-full items-start gap-3 rounded-md text-left" onClick={() => onOpenStudent(s.id)}>
+                    <span className="student-avatar shrink-0" aria-hidden="true">{s.nama.charAt(0)}</span>
+                    <span className="min-w-0 break-words">
+                      <strong className="block text-sm">{s.nama}</strong>
+                      <span className="mt-1 block text-[12px]">{s.kode} · {s.kelas || "—"} · {roomName(s.kamar_id)}</span>
+                    </span>
+                  </button>
+                  <span className={`status my-3 status-${s.status_pendataan}`}>
+                    {statusLabel[s.status_pendataan] || s.status_pendataan}
+                  </span>
+                  {actions(s)}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block">
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>IDENTITAS SANTRI</th>
+                      <th>KELAS</th>
+                      <th>KAMAR</th>
+                      <th>STATUS</th>
+                      <th aria-label="Tindakan" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((s) => (
+                      <tr key={s.id}>
+                        <td>
+                          <button
+                            type="button"
+                            className="table-person-button min-h-[44px] min-w-[44px]"
+                            onClick={() => onOpenStudent(s.id)}
+                          >
+                            <span className="table-person">
+                              <span className="student-avatar">{s.nama.charAt(0)}</span>
+                              <span>
+                                <strong>{s.nama}</strong>
+                                <small>{s.kode}</small>
+                              </span>
+                            </span>
+                          </button>
+                        </td>
+                        <td>{s.kelas || "—"}</td>
+                        <td>{roomName(s.kamar_id)}</td>
+                        <td>
+                          <span className={`status status-${s.status_pendataan}`}>
+                            {statusLabel[s.status_pendataan] || s.status_pendataan}
                           </span>
-                        </span>
-                      </button>
-                    </td>
-                    <td>{s.kelas || "—"}</td>
-                    <td>{roomName(s.kamar_id)}</td>
-                    <td>
-                      <span className={`status status-${s.status_pendataan}`}>
-                        {statusLabel[s.status_pendataan] || s.status_pendataan}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="row-actions">
-                        <button
-                          type="button"
-                          className="text-button"
-                          onClick={() => onOpenStudent(s.id)}
-                        >
-                          Buka galeri
-                        </button>
-                        {canVerify && s.status_pendataan !== "terverifikasi" && (
-                          <button
-                            type="button"
-                            className="text-button"
-                            onClick={() => openActionModal(s, "disetujui")}
-                          >
-                            Setujui
-                          </button>
-                        )}
-                        {canVerify && s.status_pendataan !== "perlu_perbaikan" && (
-                          <button
-                            type="button"
-                            className="text-button danger-text"
-                            onClick={() => openActionModal(s, "perlu_perbaikan")}
-                          >
-                            Minta perbaikan
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+                        <td>
+                          {actions(s)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
         )}
       </section>
 
@@ -451,13 +477,13 @@ export function VerificationQueue({
           }}
         >
           <section
-            className="modal"
+            className="modal [&_input:not([type=checkbox])]:min-h-[44px] [&_select]:min-h-[44px]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="quick-verify-title"
           >
-            <div className="modal-head">
-              <div>
+            <div className="modal-head gap-3">
+              <div className="min-w-0">
                 <div className="eyebrow">VERIFIKASI SANTRI</div>
                 <h2 id="quick-verify-title">
                   {actionTarget.status === "disetujui"
@@ -467,7 +493,7 @@ export function VerificationQueue({
               </div>
               <button
                 type="button"
-                className="icon-button"
+                className="icon-button min-h-[44px] min-w-[44px] shrink-0"
                 aria-label="Tutup"
                 disabled={submitting}
                 onClick={() => setActionTarget(null)}
@@ -491,7 +517,7 @@ export function VerificationQueue({
                   ? "Catatan perbaikan (wajib)"
                   : "Catatan verifikasi (opsional)"}
                 <textarea
-                  className="modal-textarea"
+                  className="modal-textarea min-h-[44px]"
                   rows={3}
                   value={note}
                   placeholder={
@@ -503,10 +529,10 @@ export function VerificationQueue({
                   required={actionTarget.status === "perlu_perbaikan"}
                 />
               </label>
-              <div className="modal-actions">
+              <div className="modal-actions flex-wrap [&_button]:min-h-[44px]">
                 <button
                   type="button"
-                  className="button secondary"
+                  className="button secondary min-h-[44px] min-w-[44px]"
                   disabled={submitting}
                   onClick={() => setActionTarget(null)}
                 >
@@ -612,15 +638,16 @@ export function ClothingSearch({
   return (
     <div className="phase3-stack">
       <form
-        className="toolbar search-toolbar"
+        className="toolbar search-toolbar flex-wrap [&>select]:min-h-[44px] [&>select]:min-w-0"
         onSubmit={(e) => {
           e.preventDefault();
           void runSearch({ q, roomId, categoryId, status });
         }}
       >
-        <div className="search-box">
+        <div className="search-box min-h-[44px] min-w-0 max-md:w-full">
           <span>⌕</span>
           <input
+            className="min-h-[44px] min-w-0"
             aria-label="Cari pakaian"
             placeholder="Cari warna, motif, ciri khusus, atau nama santri…"
             value={q}
@@ -660,7 +687,7 @@ export function ClothingSearch({
           <option value="diarsipkan">Diarsipkan</option>
           <option value="">Semua status</option>
         </select>
-        <button type="submit" className="button primary">
+        <button type="submit" className="button primary min-h-[44px] min-w-[44px]">
           Cari
         </button>
       </form>
@@ -697,7 +724,7 @@ export function ClothingSearch({
           <div className="search-summary">
             Menampilkan <strong>{results.length}</strong> pakaian
           </div>
-          <div className="clothing-grid">
+          <div className="clothing-grid max-md:grid-cols-1!">
             {results.map((item) => {
               const latestPhoto =
                 item.foto_pakaian?.find((f) => f.status_upload === "ready") ||
@@ -723,7 +750,7 @@ export function ClothingSearch({
                       token={token}
                       alt={`${categoryName(item.kategori_id, item.kategori_nama)} - ${studentName}`}
                     />
-                    <span className="category-badge">
+                    <span className="category-badge max-w-[calc(100%-20px)] break-words">
                       {categoryName(item.kategori_id, item.kategori_nama)}
                     </span>
                     {item.status === "diarsipkan" && (
@@ -734,16 +761,16 @@ export function ClothingSearch({
                     <div className="search-student-row">
                       <button
                         type="button"
-                        className="table-person-button"
+                        className="table-person-button min-h-[44px] min-w-[44px]"
                         onClick={() => onOpenStudent(studentId)}
                       >
-                        <strong className="search-student-name">{studentName}</strong>
+                        <strong className="search-student-name break-words">{studentName}</strong>
                         <small className="search-student-meta">
                           {studentCode} · {roomName(itemRoomId, item.kamar_nama)}
                         </small>
                       </button>
                     </div>
-                    <div className="clothing-details">
+                    <div className="clothing-details break-words [&>div]:min-w-0">
                       <div>
                         <small>Warna</small>
                         <strong>{item.warna || item.warna_ai || "—"}</strong>
@@ -754,11 +781,11 @@ export function ClothingSearch({
                       </div>
                     </div>
                     {item.ciri_khusus && (
-                      <p className="clothing-note">
+                      <p className="clothing-note break-words [&>small]:text-[12px]">
                         <small>Ciri khusus:</small> {item.ciri_khusus}
                       </p>
                     )}
-                    <div className="clothing-foot">
+                    <div className="clothing-foot flex-wrap">
                       <span className="photo-meta">
                         {latestPhoto
                           ? `${formatBytes(latestPhoto.size_bytes)} · ${
@@ -772,7 +799,7 @@ export function ClothingSearch({
                       </span>
                       <button
                         type="button"
-                        className="text-button"
+                        className="text-button min-h-[44px] min-w-[44px]"
                         onClick={() => onOpenStudent(studentId)}
                       >
                         Buka galeri →
@@ -829,14 +856,14 @@ export function AuditLogView({ api }: { api: ApiFn }) {
 
   return (
     <section className="panel table-panel">
-      <div className="panel-head">
+      <div className="panel-head flex-wrap gap-3">
         <div>
           <h2>Log Audit Aktivitas</h2>
           <p>Catatan perubahan data penting dan aktivitas verifikasi terbaru.</p>
         </div>
         <button
           type="button"
-          className="button subtle"
+          className="button subtle min-h-[44px] min-w-[44px]"
           onClick={() => void loadLogs()}
           disabled={loading}
         >
@@ -848,7 +875,7 @@ export function AuditLogView({ api }: { api: ApiFn }) {
         <div className="audit-alert-wrap">
           <div className="alert error" role="alert">
             <span>{error}</span>
-            <button type="button" onClick={() => void loadLogs()}>
+            <button type="button" className="min-h-[44px]" onClick={() => void loadLogs()}>
               Coba lagi
             </button>
           </div>
@@ -868,7 +895,8 @@ export function AuditLogView({ api }: { api: ApiFn }) {
           <p>Log audit akan muncul secara otomatis saat ada perubahan data.</p>
         </div>
       ) : (
-        <div className="table-scroll">
+        <div className="table-scroll max-w-full overflow-x-auto" role="region" aria-label="Tabel log audit" tabIndex={0}>
+          <p className="sticky left-0 px-3 py-2 text-[12px] text-subtle md:hidden">Geser untuk melihat kolom lain.</p>
           <table>
             <thead>
               <tr>
@@ -1012,7 +1040,7 @@ export function VerificationPanel({
 
   return (
     <section className="panel verification-panel">
-      <div className="panel-head">
+      <div className="panel-head flex-wrap gap-3">
         <div>
           <h2>Verifikasi Pendataan</h2>
           <p>Riwayat peninjauan dan status kelengkapan data pakaian santri.</p>
@@ -1024,7 +1052,7 @@ export function VerificationPanel({
           {canSubmitForVerification && (
             <button
               type="button"
-              className="button primary"
+              className="button primary min-h-[44px] min-w-[44px]"
               disabled={submitting}
               onClick={() => void handleSubmitVerification()}
             >
@@ -1038,7 +1066,7 @@ export function VerificationPanel({
         {error && (
           <div className="alert error" role="alert">
             <span>{error}</span>
-            <button type="button" onClick={() => void loadHistory()}>
+            <button type="button" className="min-h-[44px]" onClick={() => void loadHistory()}>
               Muat ulang
             </button>
           </div>
@@ -1060,17 +1088,17 @@ export function VerificationPanel({
             <label>
               Catatan verifikasi
               <textarea
-                className="modal-textarea"
+                className="modal-textarea min-h-[44px]"
                 rows={3}
                 value={note}
                 placeholder="Tulis catatan verifikasi (wajib diisi jika meminta perbaikan)…"
                 onChange={(e) => setNote(e.target.value)}
               />
             </label>
-            <div className="verification-form-actions">
+            <div className="verification-form-actions flex-wrap">
               <button
                 type="button"
-                className="button danger"
+                className="button danger min-h-[44px] min-w-[44px]"
                 disabled={submitting}
                 onClick={() => void handleDecision("perlu_perbaikan")}
               >
@@ -1078,7 +1106,7 @@ export function VerificationPanel({
               </button>
               <button
                 type="submit"
-                className="button primary"
+                className="button primary min-h-[44px] min-w-[44px]"
                 disabled={submitting}
               >
                 {submitting ? "Menyimpan…" : "Setujui"}

@@ -57,7 +57,7 @@ const QUICK_KEYS = Object.keys(QUICK_FILTERS) as QuickFilter[];
 const STATUS_KEYS = Object.keys(PENDATAAN_STATUS_LABEL) as PendataanStatus[];
 const collator = new Intl.Collator("id-ID", { numeric: true, sensitivity: "base" });
 const dateFormatter = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" });
-const fieldClass = "w-full rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3 py-2 text-sm text-ink";
+const fieldClass = "min-h-[44px] min-w-0 w-full rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3 py-2 text-sm text-ink";
 const printEscapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
 function escapeHtml(value: string | number) {
@@ -212,12 +212,12 @@ export function DatabaseSmartTable({
             <Filter aria-hidden="true" size={18} className="text-[color:var(--inv-lagoon)]" /> Data Santri
           </h2>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="button secondary" disabled={exportingDataset !== null}
+            <button type="button" className="button secondary min-h-[44px]" disabled={exportingDataset !== null}
               title="CSV mengikuti filter kamar dan status"
               onClick={() => onExportCsv("santri", roomId || undefined, status || undefined)}>
               <Download aria-hidden="true" size={16} /> {exporting ? "Mengunduh…" : "Unduh CSV"}
             </button>
-            <button type="button" className="button secondary" onClick={() => setPrintBlocked(!printRecap(rows, categoryTotal))}>
+            <button type="button" className="button secondary min-h-[44px]" onClick={() => setPrintBlocked(!printRecap(rows, categoryTotal))}>
               <Printer aria-hidden="true" size={16} /> Cetak Rekap
             </button>
           </div>
@@ -225,7 +225,7 @@ export function DatabaseSmartTable({
         {printBlocked && <p role="alert" className="text-sm text-amber-700">Jendela cetak diblokir. Izinkan pop-up lalu coba lagi.</p>}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-          <label className="grid gap-1 text-sm font-medium">
+          <label className="grid min-w-0 gap-1 text-sm font-medium">
             Cari santri
             <span className="relative">
               <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -233,21 +233,21 @@ export function DatabaseSmartTable({
                 value={query} onChange={(event) => setQuery(event.target.value)} />
             </span>
           </label>
-          <label className="grid gap-1 text-sm font-medium">
+          <label className="grid min-w-0 gap-1 text-sm font-medium">
             Kamar
             <select className={fieldClass} value={roomId} onChange={(event) => setRoomId(event.target.value)}>
               <option value="">Semua kamar</option>
               {rooms.map((room) => <option key={room.id} value={room.id}>{room.kode} · {room.nama}</option>)}
             </select>
           </label>
-          <label className="grid gap-1 text-sm font-medium">
+          <label className="grid min-w-0 gap-1 text-sm font-medium">
             Kelas
             <select className={fieldClass} value={className} onChange={(event) => setClassName(event.target.value)}>
               <option value="">Semua kelas</option>
               {classes.map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           </label>
-          <label className="grid gap-1 text-sm font-medium">
+          <label className="grid min-w-0 gap-1 text-sm font-medium">
             Status pendataan
             <select className={fieldClass} value={status} onChange={(event) => setStatus(event.target.value as PendataanStatus | "")}>
               <option value="">Semua status</option>
@@ -259,18 +259,19 @@ export function DatabaseSmartTable({
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter cepat">
           {QUICK_KEYS.map((key) => (
             <button type="button" key={key} aria-pressed={quickFilter === key} onClick={() => setQuickFilter(key)}
-              className={`rounded-full border px-3 py-1.5 text-sm ${quickFilter === key ? "border-[color:var(--inv-lagoon)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] font-semibold text-ink" : "border-[color:var(--inv-mist)] text-muted hover:text-ink"}`}>
+              className={`min-h-[44px] rounded-full border px-3 py-1.5 text-sm ${quickFilter === key ? "border-[color:var(--inv-lagoon)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] font-semibold text-ink" : "border-[color:var(--inv-mist)] text-muted hover:text-ink"}`}>
               {QUICK_FILTERS[key].label} <span className="ml-1 tabular-nums">{quickCounts[key]}</span>
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap justify-between gap-2 text-xs text-muted">
+        <div className="flex flex-wrap justify-between gap-2 text-[12px] text-muted">
           <p aria-live="polite">{rows.length} dari {overview.santri.length} santri</p>
           <p>Gunakan Shift + klik untuk mengurutkan beberapa kolom.</p>
         </div>
       </div>
 
-      <div className="overflow-x-auto border-t border-[color:var(--inv-mist)]">
+      <p className="px-4 py-2 text-[12px] text-subtle md:hidden">Geser untuk melihat kolom lain.</p>
+      <div className="table-scroll max-w-full overflow-x-auto border-t border-[color:var(--inv-mist)]" role="region" aria-label="Tabel rekap santri" tabIndex={0}>
         <table className="w-full min-w-[68rem] text-left text-sm">
           <caption className="sr-only">Daftar santri dan rekap pendataan pakaian</caption>
           <thead className="bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] text-muted">
@@ -282,11 +283,11 @@ export function DatabaseSmartTable({
                 return (
                   <th key={key} scope="col" className="whitespace-nowrap px-3 py-3 font-semibold"
                     aria-sort={rank === 0 ? (direction === "asc" ? "ascending" : "descending") : undefined}>
-                    <button type="button" className="inline-flex items-center gap-1.5 rounded-sm hover:text-ink"
+                    <button type="button" className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-sm hover:text-ink"
                       onClick={(event) => changeSort(key, event.shiftKey)}
                       title={direction ? `Prioritas ${rank + 1}, ${direction === "asc" ? "menaik" : "menurun"}` : `Urutkan: ${label}`}>
                       {label} <Icon aria-hidden="true" size={14} />
-                      {rank >= 0 && sortRules.length > 1 && <sup className="tabular-nums">{rank + 1}</sup>}
+                      {rank >= 0 && sortRules.length > 1 && <sup className="text-[12px] tabular-nums">{rank + 1}</sup>}
                     </button>
                   </th>
                 );
@@ -311,44 +312,44 @@ export function DatabaseSmartTable({
                 <tr key={row.id} className="align-top hover:bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))]">
                   <th scope="row" className="px-3 py-3 font-normal">
                     <div className="flex items-center gap-2.5">
-                      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-xs font-semibold">{initials || "?"}</span>
-                      <div><p className="font-semibold">{row.nama}</p><p className="text-xs text-muted">{row.kode}</p></div>
+                      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-[12px] font-semibold">{initials || "?"}</span>
+                      <div><p className="font-semibold">{row.nama}</p><p className="text-[12px] text-muted">{row.kode}</p></div>
                     </div>
                   </th>
                   <td className="px-3 py-3">
                     <p className="font-medium" title={row.kamar_nama}>{row.kamar_kode ? `${row.kamar_kode} · ${row.kamar_nama}` : row.kamar_nama || "—"}</p>
-                    <p className="text-xs text-muted">{row.kelas || "—"}</p>
+                    <p className="text-[12px] text-muted">{row.kelas || "—"}</p>
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex flex-col items-start gap-1.5">
                       <span className={`status status-${row.status_pendataan}`}>{PENDATAAN_STATUS_LABEL[row.status_pendataan]}</span>
-                      {row.siap_diajukan && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-800">
+                      {row.siap_diajukan && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[12px] font-medium text-emerald-800">
                         <CheckCircle2 aria-hidden="true" size={13} /> Siap diajukan
                       </span>}
                     </div>
                   </td>
                   <td className="px-3 py-3 tabular-nums">
-                    <p>{row.pakaian_aktif} pakaian</p><p className="text-xs text-muted">{row.foto_ready} foto siap</p>
-                    {warnings.map((warning) => <span key={warning} className="mt-1 flex w-fit items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">
+                    <p>{row.pakaian_aktif} pakaian</p><p className="text-[12px] text-muted">{row.foto_ready} foto siap</p>
+                    {warnings.map((warning) => <span key={warning} className="mt-1 flex w-fit items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-[12px] font-medium text-amber-900">
                       <AlertTriangle aria-hidden="true" size={13} className="shrink-0" /> {warning}
                     </span>)}
                   </td>
                   <td className="px-3 py-3">
-                    <p className="whitespace-nowrap text-xs tabular-nums">{coverageLabel}</p>
+                    <p className="whitespace-nowrap text-[12px] tabular-nums">{coverageLabel}</p>
                     <div role="progressbar" aria-label={`Cakupan kategori ${row.nama}`} aria-valuenow={coverage} aria-valuetext={coverageLabel}
                       className="mt-1.5 h-1.5 min-w-20 overflow-hidden rounded-full bg-[color:var(--inv-mist)]">
                       <div className="h-full rounded-full bg-[color:var(--inv-lagoon)]" style={{ width: `${coverage}%` }} />
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatBytes(row.total_foto_bytes)}</td>
-                  <td className="px-3 py-3 text-xs text-muted">{formatDate(row.updated_at)}</td>
-                  <td className="min-w-40 px-3 py-3 text-xs text-muted"><p title={note} className="line-clamp-2 wrap-anywhere">{note || "—"}</p></td>
+                  <td className="px-3 py-3 text-[12px] text-muted">{formatDate(row.updated_at)}</td>
+                  <td className="min-w-40 px-3 py-3 text-[12px] text-muted"><p title={note} className="line-clamp-2 wrap-anywhere">{note || "—"}</p></td>
                   <td className="px-3 py-3">
                     <div className="flex flex-wrap gap-1.5">
-                      <button type="button" className="button secondary" aria-label={`Inspeksi ${row.nama}`} onClick={() => onInspectStudent(row.id)}>
+                      <button type="button" className="button secondary min-h-[44px]" aria-label={`Inspeksi ${row.nama}`} onClick={() => onInspectStudent(row.id)}>
                         <Eye aria-hidden="true" size={14} /> Inspeksi
                       </button>
-                      <button type="button" className="button secondary" aria-label={`Galeri ${row.nama}`} onClick={() => onOpenGallery(row.id)}>
+                      <button type="button" className="button secondary min-h-[44px]" aria-label={`Galeri ${row.nama}`} onClick={() => onOpenGallery(row.id)}>
                         <FolderOpen aria-hidden="true" size={14} /> Galeri
                       </button>
                     </div>

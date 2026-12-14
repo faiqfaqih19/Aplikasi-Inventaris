@@ -79,13 +79,13 @@ export function DatabaseHealthView({ overview, onInspectStudent, onFilterRoomInT
                 <li key={anomaly.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={`rounded-full border px-2 py-0.5 text-xs ${style.tone}`}>{style.label}</span>
+                      <span className={`rounded-full border px-2 py-0.5 text-[12px] ${style.tone}`}>{style.label}</span>
                       <h3 className="font-medium">{anomaly.title}</h3>
                     </div>
                     <p className="text-sm text-muted">{anomaly.detail}</p>
                   </div>
-                  {studentId ? <button type="button" className="button secondary" onClick={() => onInspectStudent(studentId)}>Inspeksi Santri</button>
-                    : roomId ? <button type="button" className="button secondary" onClick={() => onFilterRoomInTable(roomId)}>Buka Kamar di Tabel</button>
+                  {studentId ? <button type="button" className="button secondary min-h-[44px]" onClick={() => onInspectStudent(studentId)}>Inspeksi Santri</button>
+                    : roomId ? <button type="button" className="button secondary min-h-[44px]" onClick={() => onFilterRoomInTable(roomId)}>Buka Kamar di Tabel</button>
                     : null}
                 </li>
               );
@@ -103,7 +103,7 @@ export function DatabaseHealthView({ overview, onInspectStudent, onFilterRoomInT
               return (
                 <li key={room.id} className="space-y-3 rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] p-4">
                   <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="font-semibold">{room.nama} <span className="text-xs font-normal text-muted">{room.kode}</span></h3>
+                    <h3 className="font-semibold">{room.nama} <span className="text-[12px] font-normal text-muted">{room.kode}</span></h3>
                     <span className="text-sm font-medium tabular-nums">{completion}%</span>
                   </div>
                   <Meter value={completion} label={`Kelengkapan ${room.nama}`} />
@@ -226,13 +226,13 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
               {chain.map((table, index) => (
                 <span key={table} className="inline-flex items-center gap-2">
                   {index > 0 && <ArrowRight size={14} className="text-muted" aria-label="terhubung ke" />}
-                  <code className="rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-2 py-1 text-xs sm:text-sm">{table}</code>
+                  <code className="rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-2 py-1 text-[12px] sm:text-sm">{table}</code>
                 </span>
               ))}
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted">R2 menyimpan berkas foto; snapshot memuat data dan ringkasannya, bukan berkas foto.</p>
+        <p className="text-[12px] text-muted">R2 menyimpan berkas foto; snapshot memuat data dan ringkasannya, bukan berkas foto.</p>
         <div className="rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] p-3">
           <h3 className="flex items-center gap-2 text-[16px] font-semibold"><Lock size={15} aria-hidden="true" /> Cakupan RLS · {overview.role}</h3>
           <p className="mt-1 text-sm text-muted">{roleScope[overview.role]} Catatan cakupan tiap tabel tersedia pada pemilih tabel.</p>
@@ -242,14 +242,14 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
       <section className="card space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-lg font-semibold"><Database size={20} aria-hidden="true" /> Penjelajah Data</h2>
-          <button type="button" className="button secondary" onClick={() => downloadSnapshot(overview)}>
+          <button type="button" className="button secondary min-h-[44px]" onClick={() => downloadSnapshot(overview)}>
             <Download size={16} aria-hidden="true" /> Unduh Snapshot JSON
           </button>
         </div>
         {tables.length > 0 && (
           <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
             Tabel database
-            <select className="rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3 py-2 text-ink" value={active.meta ? active.key : ""} onChange={(event) => choose(event.currentTarget.value || "dataset:santri")}>
+            <select className="min-h-[44px] min-w-0 max-w-full rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3 py-2 text-ink" value={active.meta ? active.key : ""} onChange={(event) => choose(event.currentTarget.value || "dataset:santri")}>
               <option value="">Pilih tabel…</option>
               {tables.map(({ key, label, meta }) => <option key={key} value={key}>{label} ({meta?.row_count})</option>)}
             </select>
@@ -258,7 +258,7 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
         <div role="group" aria-label="Dataset snapshot" className="flex flex-wrap gap-2">
           {datasets.map(({ key, label }) => (
             <button key={key} type="button" aria-pressed={activeKey === `dataset:${key}`}
-              className={`button ${activeKey === `dataset:${key}` ? "primary" : "secondary"}`} onClick={() => choose(`dataset:${key}`)}>{label}</button>
+              className={`button min-h-[44px] ${activeKey === `dataset:${key}` ? "primary" : "secondary"}`} onClick={() => choose(`dataset:${key}`)}>{label}</button>
           ))}
         </div>
         {active.meta && (
@@ -275,11 +275,12 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
             <label className="flex items-center gap-2 rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3 py-2">
               <Search size={16} className="shrink-0 text-muted" aria-hidden="true" />
               <input type="search" aria-label={`Cari data ${active.label} di semua kolom`} placeholder="Cari di semua kolom…"
-                className="w-full bg-transparent text-sm text-ink" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
+                className="min-h-[44px] min-w-0 w-full bg-transparent text-sm text-ink" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
             </label>
             <p className="text-sm text-muted" aria-live="polite">{rows.length} dari {active.rows.length} baris snapshot</p>
+            {rows.length > 0 && <p className="text-[12px] text-subtle md:hidden">Geser untuk melihat kolom lain.</p>}
             {rows.length === 0 ? <p className="text-sm text-muted">{query.trim() ? "Tidak ada hasil yang cocok." : "Belum ada data."}</p> : (
-              <div className="max-h-96 overflow-auto rounded-box border border-[color:var(--inv-mist)]" role="region" aria-label={`Data ${active.label}`} tabIndex={0}>
+              <div className="table-scroll max-h-96 max-w-full overflow-auto rounded-box border border-[color:var(--inv-mist)]" role="region" aria-label={`Data ${active.label}`} tabIndex={0}>
                 <table className="w-full text-left text-sm">
                   <thead className="sticky top-0 bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))]">
                     <tr>{columns.map((column) => <th scope="col" key={column} className="whitespace-nowrap px-3 py-2 font-medium">{column.replace(/_/g, " ")}</th>)}</tr>
@@ -293,7 +294,7 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
                           {columns.map((column) => (
                             <td key={column} className="min-w-24 max-w-xs wrap-break-word px-3 py-2 align-top">
                               {column === nameColumn && typeof studentId === "string" && studentId ? (
-                                <button type="button" className="text-left font-medium underline underline-offset-2" onClick={() => onInspectStudent(studentId)}>
+                                <button type="button" className="min-h-[44px] min-w-[44px] wrap-anywhere text-left font-medium underline underline-offset-2" onClick={() => onInspectStudent(studentId)}>
                                   {row[column] ? cellText(row[column]) : "Inspeksi Santri"}
                                 </button>
                               ) : cellText(row[column])}

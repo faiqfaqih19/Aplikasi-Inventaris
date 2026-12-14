@@ -193,6 +193,18 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
     { key: "succeeded", label: "Tersinkron", count: summary.succeeded },
   ];
 
+  const retryAction = (job: SyncJobItem) =>
+    (job.state === "failed" || job.state === "pending") && (
+      <button
+        type="button"
+        className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]!"
+        disabled={retryingId === job.id || retryingAll}
+        onClick={() => void handleRetryOne(job.id)}
+      >
+        {retryingId === job.id ? "Menjadwalkan…" : "Coba ulang"}
+      </button>
+    );
+
   return (
     <div className="space-y-6">
       {data && !data.drive_configured && (
@@ -203,7 +215,7 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-box bg-amber-200/70 text-amber-800">
             <CloudOff size={18} strokeWidth={2.2} />
           </span>
-          <div className="min-w-0 text-xs leading-relaxed">
+          <div className="min-w-0 text-[12px] leading-relaxed">
             <p className="text-sm font-bold text-amber-950">
               OAuth Google Drive Belum Dikonfigurasi
             </p>
@@ -224,7 +236,7 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-box bg-[color:var(--inv-lagoon)] text-[color:var(--inv-cream)]">
             <CloudCheck size={18} strokeWidth={2.2} />
           </span>
-          <div className="min-w-0 text-xs leading-relaxed">
+          <div className="min-w-0 text-[12px] leading-relaxed">
             <p className="text-sm font-bold text-ink">
               OAuth Google Drive Aktif
             </p>
@@ -238,7 +250,7 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
         </div>
       )}
 
-      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 [&_.text-xs]:text-[12px] [&>.card]:min-w-0 [&>.card]:p-3 max-sm:[&_.icon-box]:size-8">
         <MiniStat
           title="Menunggu"
           amount={fmt(summary.pending)}
@@ -269,7 +281,7 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
       {error && (
         <div className="alert error" role="alert">
           <span>{error}</span>
-          <button type="button" onClick={() => void loadJobs()}>
+          <button type="button" className="min-h-[44px]" onClick={() => void loadJobs()}>
             Coba lagi
           </button>
         </div>
@@ -290,20 +302,20 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
               sinkronisasi foto ke Google Drive.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-md:[&>button]:grow">
             <button
               type="button"
-              className="button secondary"
+              className="button secondary min-h-[44px] min-w-[44px]"
               disabled={loading || retryingAll}
               onClick={() => void loadJobs()}
             >
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-              <span>Muat Ulang</span>
+              <span>Muat ulang</span>
             </button>
             {(data?.unqueued ?? 0) > 0 && (
               <button
                 type="button"
-                className="button primary"
+                className="button primary min-h-[44px] min-w-[44px]"
                 disabled={loading || retryingAll}
                 onClick={() => void handleBackfill()}
               >
@@ -313,7 +325,7 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
             )}
             <button
               type="button"
-              className="button primary"
+              className="button primary min-h-[44px] min-w-[44px]"
               disabled={
                 loading || retryingAll || summary.failed === 0
               }
@@ -323,7 +335,7 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
               <span>
                 {retryingAll
                   ? "Menjadwalkan…"
-                  : "Coba Ulang Semua Gagal"}
+                  : "Coba ulang semua yang gagal"}
               </span>
             </button>
           </div>
@@ -336,9 +348,10 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
               <button
                 key={opt.key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setFilter(opt.key)}
                 className={[
-                  "rounded-box border px-3 py-1.5 text-xs font-bold transition",
+                  "min-h-[44px] rounded-box border px-3 py-1.5 text-[12px] font-bold transition",
                   active
                     ? "border-[color:var(--inv-lagoon)] bg-[color:var(--inv-lagoon)] text-[color:var(--inv-cream)]"
                     : "border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] text-subtle hover:border-[color:var(--inv-lagoon)] hover:text-ink",
@@ -365,93 +378,108 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
             </p>
           </div>
         ) : (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>SANTRI</th>
-                  <th>UKURAN FOTO</th>
-                  <th>STATUS SYNC</th>
-                  <th>PERCOBAAN</th>
-                  <th>KETERANGAN</th>
-                  <th aria-label="Tindakan" />
-                </tr>
-              </thead>
-              <tbody>
-                {filteredJobs.map((job) => {
-                  const isRetrying = retryingId === job.id;
-                  const canRetry =
-                    job.state === "failed" || job.state === "pending";
-                  return (
-                    <tr key={job.id}>
-                      <td>
-                        <div className="min-w-[140px]">
-                          <strong className="block text-sm text-ink">
-                            {job.santri?.nama || "Santri tidak diketahui"}
-                          </strong>
-                          <small className="text-xs text-muted">
-                            {job.santri?.kode || job.foto_id}
-                          </small>
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap text-xs font-medium text-ink">
-                        {typeof job.foto?.size_bytes === "number"
-                          ? formatBytes(job.foto.size_bytes)
-                          : "—"}
-                      </td>
-                      <td>
-                        <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-bold ${STATE_BADGE_CLASS[job.state]}`}
-                        >
-                          {STATE_LABEL[job.state] || job.state}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap text-xs font-bold text-ink">
-                        {job.attempts}x
-                      </td>
-                      <td>
-                        <div className="max-w-[320px] text-xs">
-                          {job.last_error ? (
-                            <p className="break-words text-red-600">
-                              {job.last_error}
-                            </p>
-                          ) : job.foto?.drive_file_id ? (
-                            <p className="break-all text-subtle">
-                              Drive ID:{" "}
-                              <code className="rounded bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-1 py-0.5 text-[12px] text-ink">
-                                {job.foto.drive_file_id}
-                              </code>
-                            </p>
-                          ) : (
-                            <p className="text-muted">
-                              Diperbarui {formatDateTime(job.updated_at)}
-                            </p>
-                          )}
-                          {job.next_retry_at && job.state !== "succeeded" && (
-                            <p className="mt-0.5 text-[12px] text-muted">
-                              Coba lagi: {formatDateTime(job.next_retry_at)}
-                            </p>
-                          )}
-                        </div>
-                      </td>
-                      <td className="text-right">
-                        {canRetry && (
-                          <button
-                            type="button"
-                            className="text-button"
-                            disabled={isRetrying || retryingAll}
-                            onClick={() => void handleRetryOne(job.id)}
-                          >
-                            {isRetrying ? "Menjadwalkan…" : "Coba Ulang"}
-                          </button>
-                        )}
-                      </td>
+          <>
+            <ul className="m-0 grid list-none gap-3 p-3 md:hidden" aria-label="Antrean sinkronisasi Drive">
+              {filteredJobs.map((job) => (
+                <li key={job.id} className="min-w-0 space-y-3 rounded-lg border border-[var(--inv-mist)] p-3 text-ink">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <strong className="min-w-0 break-words text-sm">{job.santri?.nama || "Santri tidak diketahui"}</strong>
+                    <span className={`rounded-full border px-2.5 py-0.5 text-[12px] font-bold ${STATE_BADGE_CLASS[job.state]}`}>
+                      {STATE_LABEL[job.state] || job.state}
+                    </span>
+                  </div>
+                  <p className="break-words text-[12px] text-subtle">{job.santri?.kode || job.foto_id}</p>
+                  <p className="text-[12px]">
+                    Ukuran foto: {typeof job.foto?.size_bytes === "number" ? formatBytes(job.foto.size_bytes) : "—"} · Percobaan: {job.attempts}
+                  </p>
+                  {job.last_error ? (
+                    <p className="break-words text-[12px] text-red-600">{job.last_error}</p>
+                  ) : job.foto?.drive_file_id ? (
+                    <p className="break-all text-[12px]">ID Drive: {job.foto.drive_file_id}</p>
+                  ) : <p className="text-[12px] text-subtle">Diperbarui {formatDateTime(job.updated_at)}</p>}
+                  {job.next_retry_at && job.state !== "succeeded" && (
+                    <p className="text-[12px] text-subtle">Coba lagi: {formatDateTime(job.next_retry_at)}</p>
+                  )}
+                  {retryAction(job)}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block">
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>SANTRI</th>
+                      <th>UKURAN FOTO</th>
+                      <th>STATUS SYNC</th>
+                      <th>PERCOBAAN</th>
+                      <th>KETERANGAN</th>
+                      <th aria-label="Tindakan" />
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
+                  <tbody>
+                    {filteredJobs.map((job) => {
+                      return (
+                        <tr key={job.id}>
+                          <td>
+                            <div className="min-w-[140px]">
+                              <strong className="block text-sm text-ink">
+                                {job.santri?.nama || "Santri tidak diketahui"}
+                              </strong>
+                              <small className="text-[12px] text-muted">
+                                {job.santri?.kode || job.foto_id}
+                              </small>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap text-[12px] font-medium text-ink">
+                            {typeof job.foto?.size_bytes === "number"
+                              ? formatBytes(job.foto.size_bytes)
+                              : "—"}
+                          </td>
+                          <td>
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-bold ${STATE_BADGE_CLASS[job.state]}`}
+                            >
+                              {STATE_LABEL[job.state] || job.state}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap text-[12px] font-bold text-ink">
+                            {job.attempts}x
+                          </td>
+                          <td>
+                            <div className="max-w-[320px] text-[12px]">
+                              {job.last_error ? (
+                                <p className="break-words text-red-600">
+                                  {job.last_error}
+                                </p>
+                              ) : job.foto?.drive_file_id ? (
+                                <p className="break-all text-subtle">
+                                  Drive ID:{" "}
+                                  <code className="rounded bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-1 py-0.5 text-[12px] text-ink">
+                                    {job.foto.drive_file_id}
+                                  </code>
+                                </p>
+                              ) : (
+                                <p className="text-muted">
+                                  Diperbarui {formatDateTime(job.updated_at)}
+                                </p>
+                              )}
+                              {job.next_retry_at && job.state !== "succeeded" && (
+                                <p className="mt-0.5 text-[12px] text-muted">
+                                  Coba lagi: {formatDateTime(job.next_retry_at)}
+                                </p>
+                              )}
+                            </div>
+                          </td>
+                          <td className="text-right">{retryAction(job)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
         )}
       </section>
     </div>

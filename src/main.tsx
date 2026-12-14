@@ -1,3 +1,4 @@
+import { ChevronDown, Download, Plus, Search, Upload } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import { createClient, type Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -560,9 +561,9 @@ function App() {
     );
 
   if (profile.role === "wali") return (
-    <main className="mx-auto max-w-6xl space-y-5 p-4 text-[var(--inv-lagoon)] sm:p-6">
+    <main className="mx-auto max-w-6xl space-y-5 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-[var(--inv-lagoon)] sm:p-6">
       <header className="flex items-center justify-between gap-3 rounded-xl border border-[var(--inv-mist)] bg-[var(--inv-cream)] px-4 py-3"><h1 className="text-xl font-bold">{roleLabel(profile.role)}</h1>
-        <button className="button secondary" onClick={signOut}>Keluar</button></header>
+        <button className="button secondary min-h-[44px]" onClick={signOut}>Keluar</button></header>
       <WaliEntry api={api} />
     </main>
   );
@@ -601,6 +602,171 @@ function App() {
     setModal(label);
     setError("");
   };
+  const activeFilters = [filterRoom, filterClass, filterStatus, pageSize !== 20].filter(Boolean).length;
+  const studentFilters = (
+    <>
+      <select
+        className="min-h-[44px] min-w-0 max-md:w-full"
+        aria-label="Filter kamar"
+        value={filterRoom}
+        onChange={(e) => setFilterRoom(e.target.value)}
+      >
+        <option value="">Semua kamar</option>
+        {rooms.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.nama || r.kode}
+          </option>
+        ))}
+      </select>
+      <select
+        className="min-h-[44px] min-w-0 max-md:w-full"
+        aria-label="Filter kelas"
+        value={filterClass}
+        onChange={(e) => setFilterClass(e.target.value)}
+      >
+        <option value="">Semua kelas</option>
+        {classOptions.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </select>
+      <select
+        className="min-h-[44px] min-w-0 max-md:w-full"
+        aria-label="Filter status pendataan"
+        value={filterStatus}
+        onChange={(e) => setFilterStatus(e.target.value)}
+      >
+        <option value="">Semua status</option>
+        {Object.entries(statusLabel).map(([k, v]) => (
+          <option key={k} value={k}>
+            {v}
+          </option>
+        ))}
+        <option value="belum_difoto">Belum difoto</option>
+      </select>
+      <select
+        className="min-h-[44px] min-w-0 max-md:w-full"
+        aria-label="Jumlah baris per halaman"
+        value={pageSize}
+        onChange={(e) => setPageSize(Number(e.target.value))}
+      >
+        <option value={10}>10 per halaman</option>
+        <option value={20}>20 per halaman</option>
+        <option value={50}>50 per halaman</option>
+        <option value={0}>Semua santri</option>
+      </select>
+    </>
+  );
+  const studentStatus = (s: Student) => (
+    <span className={`status status-${s.status_pendataan}`}>
+      {statusLabel[s.status_pendataan] || s.status_pendataan}
+    </span>
+  );
+  const staffStatus = (u: Staff) => (
+    <span className={u.aktif ? "status status-terverifikasi" : "status status-perlu_perbaikan"}>
+      {u.aktif ? "Aktif" : "Nonaktif"}
+    </span>
+  );
+  const studentActions = (s: Student) => (
+    <div className="grid grid-cols-2 gap-2 md:flex md:justify-end">
+      <button
+        type="button"
+        className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]!"
+        onClick={() => setQuickInspectId(s.id)}
+      >
+        Inspeksi
+      </button>
+      <button
+        type="button"
+        className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]!"
+        onClick={() => setSelectedStudentId(s.id)}
+      >
+        Galeri
+      </button>
+      {isAdmin && (
+        <button
+          type="button"
+          className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]!"
+          onClick={() =>
+            startEdit(
+              {
+                id: s.id,
+                kode: s.kode,
+                nama: s.nama,
+                kelas: s.kelas,
+                kamar_id: s.kamar_id,
+              },
+              "Ubah Data Santri",
+            )
+          }
+        >
+          Ubah
+        </button>
+      )}
+      {isAdmin && (
+        <button
+          type="button"
+          className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]! danger-text"
+          onClick={() => {
+            if (
+              window.confirm(
+                `Hapus santri ${s.nama} (${s.kode}) beserta seluruh data pakaian dan fotonya?`,
+              )
+            )
+              void send(`/api/santri/${s.id}`, "DELETE", {});
+          }}
+        >
+          Hapus
+        </button>
+      )}
+    </div>
+  );
+  const staffActions = (u: Staff) => (
+    <div className="flex flex-wrap gap-2 md:justify-end">
+      <button
+        className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]!"
+        onClick={() =>
+          startEdit(
+            {
+              user_id: u.user_id,
+              nama: u.nama,
+              role: u.role,
+              aktif: u.aktif,
+            },
+            "Ubah Akun Petugas",
+          )
+        }
+      >
+        Ubah
+      </button>
+      {u.user_id !== profile.user_id && (
+        <button
+          type="button"
+          className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]! danger-text"
+          aria-label={`Hapus akun ${u.email}`}
+          disabled={busy || deletingStaff}
+          onClick={() => void deleteStaff(u)}
+        >
+          Hapus akun
+        </button>
+      )}
+    </div>
+  );
+  const assignmentAction = (a: Assignment) => (
+    <button
+      className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]! danger-text"
+      onClick={() =>
+        void send(
+          `/api/penugasan/${a.user_id}/${a.kamar_id}`,
+          "DELETE",
+          {},
+        )
+      }
+    >
+      Hapus
+    </button>
+  );
   const field = (
     key: string,
     label: string,
@@ -670,24 +836,10 @@ function App() {
         onLogout={signOut}
       >
         <div className="space-y-6">
-          {page === "santri" && isAdmin && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-subtle">
-                Kelola daftar santri, status pendataan, dan galeri pakaian.
-              </p>
-              <button
-                className="button primary"
-                aria-label="Tambah santri"
-                onClick={() => startEdit({}, "Tambah Santri")}
-              >
-                ＋ <span>Tambah santri</span>
-              </button>
-            </div>
-          )}
           {error && !modal && page !== "dashboard" && (
             <div className="alert error" role="alert">
               <span>{error}</span>
-              <button onClick={() => void load()}>Coba lagi</button>
+              <button className="min-h-[44px]" onClick={() => void load()}>Coba lagi</button>
             </div>
           )}
           {notice && (
@@ -743,79 +895,51 @@ function App() {
           )}
           {page === "santri" && !(selectedStudentId && students.some((s) => s.id === selectedStudentId)) && (
             <>
-              <div className="toolbar">
-                <div className="search-box">
-                  <span>⌕</span>
-                  <input
-                    aria-label="Cari santri"
-                    placeholder="Cari nama, kode, kelas…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
+              <div className="toolbar flex-wrap">
+                <div className="hidden min-w-0 flex-1 md:block">
+                  <div className="search-box min-h-[44px] min-w-0">
+                    <Search size={16} className="shrink-0" aria-hidden="true" />
+                    <input
+                      className="min-h-[44px] min-w-0"
+                      aria-label="Cari santri"
+                      placeholder="Cari nama, kode, kelas…"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </div>
                 </div>
-                <select
-                  aria-label="Filter kamar"
-                  value={filterRoom}
-                  onChange={(e) => setFilterRoom(e.target.value)}
-                >
-                  <option value="">Semua kamar</option>
-                  {rooms.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.nama || r.kode}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter kelas"
-                  value={filterClass}
-                  onChange={(e) => setFilterClass(e.target.value)}
-                >
-                  <option value="">Semua kelas</option>
-                  {classOptions.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter status pendataan"
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                >
-                  <option value="">Semua status</option>
-                  {Object.entries(statusLabel).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                  <option value="belum_difoto">Belum difoto</option>
-                </select>
-                <select
-                  aria-label="Jumlah baris per halaman"
-                  value={pageSize}
-                  onChange={(e) => setPageSize(Number(e.target.value))}
-                >
-                  <option value={10}>10 per halaman</option>
-                  <option value={20}>20 per halaman</option>
-                  <option value={50}>50 per halaman</option>
-                  <option value={0}>Semua santri</option>
-                </select>
-                <button
-                  type="button"
-                  className="button secondary"
-                  disabled={exportingCsv}
-                  onClick={() => void handleExportCsv()}
-                >
-                  ↓ <span>{exportingCsv ? "Mengekspor…" : "Ekspor CSV"}</span>
-                </button>
-                {isAdmin && (
+                <details className="w-full rounded-lg border border-[var(--inv-mist)] bg-[var(--inv-cream)] md:hidden [&:not([open])>div]:hidden">
+                  <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                    <span>Filter <span className="ml-1 text-[12px] font-normal">({activeFilters} aktif)</span></span>
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </summary>
+                  <div className="grid grid-cols-2 gap-2 px-3 pb-3">{studentFilters}</div>
+                </details>
+                <div className="hidden flex-wrap gap-2 md:flex">{studentFilters}</div>
+                <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto md:flex-wrap">
+                  {isAdmin && (
+                    <button type="button" className="button primary col-span-2 min-h-[44px]" aria-label="Tambah santri" onClick={() => startEdit({}, "Tambah Santri")}>
+                      <Plus size={16} aria-hidden="true" /> Tambah santri
+                    </button>
+                  )}
                   <button
-                    className="button secondary"
-                    onClick={() => startEdit({}, "Impor Santri")}
+                    type="button"
+                    className="button secondary min-h-[44px]"
+                    disabled={exportingCsv}
+                    onClick={() => void handleExportCsv()}
                   >
-                    ↑ <span>Impor CSV</span>
+                    <Download size={16} aria-hidden="true" /> <span>{exportingCsv ? "Mengekspor…" : "Ekspor CSV"}</span>
                   </button>
-                )}
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      className="button secondary min-h-[44px]"
+                      onClick={() => startEdit({}, "Impor Santri")}
+                    >
+                      <Upload size={16} aria-hidden="true" /> <span>Impor CSV</span>
+                    </button>
+                  )}
+                </div>
               </div>
               <section className="panel table-panel">
                 <div className="panel-head">
@@ -842,106 +966,69 @@ function App() {
                     hint="Ubah kata kunci atau filter kamar, lalu coba lagi."
                   />
                 ) : (
-                  <div className="table-scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>IDENTITAS SANTRI</th>
-                          <th>KELAS</th>
-                          <th>KAMAR</th>
-                          <th>STATUS PENDATAAN</th>
-                          <th aria-label="Tindakan" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {visibleStudents.map((s) => (
-                          <tr key={s.id}>
-                            <td>
-                              <button
-                                type="button"
-                                className="table-person-button"
-                                onClick={() => setSelectedStudentId(s.id)}
-                              >
-                                <span className="table-person">
-                                  <span className="student-avatar">
-                                    {s.nama.charAt(0)}
-                                  </span>
-                                  <span>
-                                    <strong>{s.nama}</strong>
-                                    <small>{s.kode}</small>
-                                  </span>
-                                </span>
-                              </button>
-                            </td>
-                            <td>{s.kelas || "—"}</td>
-                            <td>{roomName(s.kamar_id)}</td>
-                            <td>
-                              <span
-                                className={`status status-${s.status_pendataan}`}
-                              >
-                                {statusLabel[s.status_pendataan] ||
-                                  s.status_pendataan}
-                              </span>
-                            </td>
-                            <td>
-                              <div className="row-actions">
-                                <button
-                                  type="button"
-                                  className="text-button"
-                                  onClick={() => setQuickInspectId(s.id)}
-                                >
-                                  Inspeksi
-                                </button>
-                                <button
-                                  type="button"
-                                  className="text-button"
-                                  onClick={() => setSelectedStudentId(s.id)}
-                                >
-                                  Galeri
-                                </button>
-                                {isAdmin && (
+                  <>
+                    <ul className={mobileListClass} aria-label="Daftar santri">
+                      {visibleStudents.map((s) => (
+                        <li key={s.id} className={mobileCardClass}>
+                          <button type="button" className="flex min-h-[44px] w-full min-w-0 items-start gap-3 rounded-md text-left" onClick={() => setSelectedStudentId(s.id)}>
+                            <span className="student-avatar shrink-0" aria-hidden="true">{s.nama.charAt(0)}</span>
+                            <span className="min-w-0">
+                              <strong className="block break-words text-sm leading-snug">{s.nama}</strong>
+                              <span className="mt-1 block break-words text-[12px]">{s.kode}</span>
+                            </span>
+                          </button>
+                          <dl className="my-3 grid grid-cols-2 gap-2 text-[12px]">
+                            <div className="min-w-0"><dt className="text-subtle">Kelas</dt><dd className="break-words font-semibold">{s.kelas || "—"}</dd></div>
+                            <div className="min-w-0"><dt className="text-subtle">Kamar</dt><dd className="break-words font-semibold">{roomName(s.kamar_id)}</dd></div>
+                          </dl>
+                          {studentStatus(s)}
+                          <div className="mt-3 border-t border-[var(--inv-mist)] pt-3">{studentActions(s)}</div>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="hidden md:block">
+                      <div className="table-scroll">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>IDENTITAS SANTRI</th>
+                              <th>KELAS</th>
+                              <th>KAMAR</th>
+                              <th>STATUS PENDATAAN</th>
+                              <th aria-label="Tindakan" />
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {visibleStudents.map((s) => (
+                              <tr key={s.id}>
+                                <td>
                                   <button
                                     type="button"
-                                    className="text-button"
-                                    onClick={() =>
-                                      startEdit(
-                                        {
-                                          id: s.id,
-                                          kode: s.kode,
-                                          nama: s.nama,
-                                          kelas: s.kelas,
-                                          kamar_id: s.kamar_id,
-                                        },
-                                        "Ubah Data Santri",
-                                      )
-                                    }
+                                    className="table-person-button"
+                                    onClick={() => setSelectedStudentId(s.id)}
                                   >
-                                    Ubah
+                                    <span className="table-person">
+                                      <span className="student-avatar">
+                                        {s.nama.charAt(0)}
+                                      </span>
+                                      <span>
+                                        <strong>{s.nama}</strong>
+                                        <small>{s.kode}</small>
+                                      </span>
+                                    </span>
                                   </button>
-                                )}
-                                {isAdmin && (
-                                  <button
-                                    type="button"
-                                    className="text-button danger-text"
-                                    onClick={() => {
-                                      if (
-                                        window.confirm(
-                                          `Hapus santri ${s.nama} (${s.kode}) beserta seluruh data pakaian dan fotonya?`,
-                                        )
-                                      )
-                                        void send(`/api/santri/${s.id}`, "DELETE", {});
-                                    }}
-                                  >
-                                    Hapus
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                                </td>
+                                <td>{s.kelas || "—"}</td>
+                                <td>{roomName(s.kamar_id)}</td>
+                                <td>{studentStatus(s)}</td>
+                                <td>{studentActions(s)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </>
                 )}
                 {pageSize > 0 && filteredStudents.length > pageSize && (
                   <div className="toolbar" style={{ justifyContent: "space-between", padding: "12px 16px" }}>
@@ -949,10 +1036,10 @@ function App() {
                       Halaman {currentStudentPage} dari {studentPages}
                     </span>
                     <span style={{ display: "flex", gap: 8 }}>
-                      <button type="button" className="button secondary" disabled={currentStudentPage <= 1} onClick={() => setStudentPage(currentStudentPage - 1)}>
+                      <button type="button" className="button secondary min-h-[44px]" disabled={currentStudentPage <= 1} onClick={() => setStudentPage(currentStudentPage - 1)}>
                         ‹ Sebelumnya
                       </button>
-                      <button type="button" className="button secondary" disabled={currentStudentPage >= studentPages} onClick={() => setStudentPage(currentStudentPage + 1)}>
+                      <button type="button" className="button secondary min-h-[44px]" disabled={currentStudentPage >= studentPages} onClick={() => setStudentPage(currentStudentPage + 1)}>
                         Berikutnya ›
                       </button>
                     </span>
@@ -1045,10 +1132,10 @@ function App() {
             <>
               <div className="toolbar right">
                 <button
-                  className="button primary"
+                  className="button primary min-h-[44px] max-md:w-full"
                   onClick={() => startEdit({ role: "musyrifah" }, "Tambah Akun Petugas")}
                 >
-                  ＋ Tambah petugas
+                  <Plus size={16} aria-hidden="true" /> Tambah petugas
                 </button>
               </div>
               <section className="panel table-panel">
@@ -1064,86 +1151,65 @@ function App() {
                     hint="Tambahkan petugas agar dapat mengakses aplikasi."
                   />
                 ) : (
-                  <div className="table-scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>NAMA PETUGAS</th>
-                          <th>EMAIL</th>
-                          <th>PERAN</th>
-                          <th>STATUS AKUN</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {staff.map((u) => (
-                          <tr key={u.user_id}>
-                            <td>
-                              <strong>{u.nama}</strong>
-                            </td>
-                            <td>{u.email}</td>
-                            <td>{roleLabel(u.role)}</td>
-                            <td>
-                              <span
-                                className={
-                                  u.aktif
-                                    ? "status status-terverifikasi"
-                                    : "status status-perlu_perbaikan"
-                                }
-                              >
-                                {u.aktif ? "Aktif" : "Nonaktif"}
-                              </span>
-                            </td>
-                            <td>
-                              <button
-                                className="text-button"
-                                onClick={() =>
-                                  startEdit(
-                                    {
-                                      user_id: u.user_id,
-                                      nama: u.nama,
-                                      role: u.role,
-                                      aktif: u.aktif,
-                                    },
-                                    "Ubah Akun Petugas",
-                                  )
-                                }
-                              >
-                                Ubah
-                              </button>
-                              {u.user_id !== profile.user_id && (
-                                <button
-                                  type="button"
-                                  className="text-button danger-text"
-                                  aria-label={`Hapus akun ${u.email}`}
-                                  disabled={busy || deletingStaff}
-                                  onClick={() => void deleteStaff(u)}
-                                >
-                                  Hapus akun
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <>
+                    <ul className={mobileListClass} aria-label="Daftar petugas">
+                      {staff.map((u) => (
+                        <li key={u.user_id} className={mobileCardClass}>
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <strong className="min-w-0 break-words text-sm">{u.nama}</strong>
+                            {staffStatus(u)}
+                          </div>
+                          <p className="mt-1 break-words text-[12px]">{u.email}</p>
+                          <p className="mb-3 mt-1 text-[12px] text-subtle">{roleLabel(u.role)}</p>
+                          {staffActions(u)}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="hidden md:block">
+                      <div className="table-scroll">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>NAMA PETUGAS</th>
+                              <th>EMAIL</th>
+                              <th>PERAN</th>
+                              <th>STATUS AKUN</th>
+                              <th />
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {staff.map((u) => (
+                              <tr key={u.user_id}>
+                                <td>
+                                  <strong>{u.nama}</strong>
+                                </td>
+                                <td>{u.email}</td>
+                                <td>{roleLabel(u.role)}</td>
+                                <td>{staffStatus(u)}</td>
+                                <td>{staffActions(u)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </>
                 )}
               </section>
             </>
           )}
           {page === "penugasan" && isAdmin && (
             <section className="panel assignment-panel">
-              <div className="panel-head">
+              <div className="panel-head flex-wrap gap-3">
                 <div>
                   <h2>Penugasan Kamar</h2>
                   <p>Catatan kamar setiap musyrifah; tidak membatasi akses.</p>
                 </div>
                 <button
-                  className="button primary"
+                  className="button primary min-h-[44px] max-md:w-full"
                   onClick={() => startEdit({}, "Tambah Penugasan")}
                 >
-                  ＋ Tambah penugasan
+                  <Plus size={16} aria-hidden="true" /> Tambah penugasan
                 </button>
               </div>
               {assignments.length === 0 ? (
@@ -1152,42 +1218,42 @@ function App() {
                   hint="Musyrifah kini dapat mengakses seluruh kamar; penugasan hanya sebagai catatan."
                 />
               ) : (
-                <div className="table-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>MUSYRIFAH</th>
-                        <th>KAMAR</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {assignments.map((a) => (
-                        <tr key={a.user_id + a.kamar_id}>
-                          <td>
-                            {staff.find((u) => u.user_id === a.user_id)?.nama ||
-                              a.user_id}
-                          </td>
-                          <td>{roomName(a.kamar_id)}</td>
-                          <td>
-                            <button
-                              className="text-button danger-text"
-                              onClick={() =>
-                                void send(
-                                  `/api/penugasan/${a.user_id}/${a.kamar_id}`,
-                                  "DELETE",
-                                  {},
-                                )
-                              }
-                            >
-                              Hapus
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <>
+                  <ul className={mobileListClass} aria-label="Penugasan kamar">
+                    {assignments.map((a) => (
+                      <li key={a.user_id + a.kamar_id} className={mobileCardClass}>
+                        <strong className="block break-words text-sm">{staff.find((u) => u.user_id === a.user_id)?.nama || a.user_id}</strong>
+                        <p className="mb-3 mt-1 break-words text-[12px]">{roomName(a.kamar_id)}</p>
+                        {assignmentAction(a)}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="hidden md:block">
+                    <div className="table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>MUSYRIFAH</th>
+                            <th>KAMAR</th>
+                            <th />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {assignments.map((a) => (
+                            <tr key={a.user_id + a.kamar_id}>
+                              <td>
+                                {staff.find((u) => u.user_id === a.user_id)?.nama ||
+                                  a.user_id}
+                              </td>
+                              <td>{roomName(a.kamar_id)}</td>
+                              <td>{assignmentAction(a)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </>
               )}
             </section>
           )}
@@ -1201,7 +1267,7 @@ function App() {
           }}
         >
           <section
-            className="modal"
+            className="modal [&_input:not([type=checkbox])]:min-h-[44px] [&_select]:min-h-[44px]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="help-modal-title"
@@ -1213,7 +1279,7 @@ function App() {
               </div>
               <button
                 type="button"
-                className="icon-button"
+                className="icon-button min-h-[44px] min-w-[44px] shrink-0"
                 aria-label="Tutup"
                 onClick={() => setHelpOpen(false)}
               >
@@ -1235,7 +1301,7 @@ function App() {
                 admin menyetujui pendataan atau memberi catatan perbaikan.
               </p>
             </div>
-            <div className="modal-actions">
+            <div className="modal-actions flex-wrap [&_button]:min-h-[44px]">
               <button
                 type="button"
                 className="button primary"
@@ -1255,7 +1321,7 @@ function App() {
           }}
         >
           <section
-            className="modal"
+            className="modal [&_input:not([type=checkbox])]:min-h-[44px] [&_select]:min-h-[44px]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-title"
@@ -1266,7 +1332,7 @@ function App() {
                 <h2 id="modal-title">{modal}</h2>
               </div>
               <button
-                className="icon-button"
+                className="icon-button min-h-[44px] min-w-[44px] shrink-0"
                 aria-label="Tutup"
                 onClick={() => setModal("")}
               >
@@ -1315,7 +1381,7 @@ function App() {
                     ))}
                   </div>
                 )}
-                <div className="modal-actions">
+                <div className="modal-actions flex-wrap [&_button]:min-h-[44px]">
                   <button
                     className="button secondary"
                     onClick={() => setModal("")}
@@ -1562,7 +1628,7 @@ function App() {
                     </>
                   )}
                 </div>
-                <div className="modal-actions">
+                <div className="modal-actions flex-wrap [&_button]:min-h-[44px]">
                   {editing.user_id && Boolean(form.reset_password) && (
                     <button
                       type="button"
@@ -1678,6 +1744,9 @@ function roleLabel(role: Role) {
       ? "Koordinator"
       : role === "wali" ? "Wali Santri" : "Musyrifah";
 }
+const mobileListClass = "m-0 grid list-none gap-3 p-3 md:hidden";
+const mobileCardClass = "min-w-0 rounded-lg border border-[var(--inv-mist)] p-3 text-ink";
+
 function Empty({
   title,
   hint,
@@ -1690,12 +1759,12 @@ function Empty({
   actionLabel?: string;
 }) {
   return (
-    <div className="empty-state">
+    <div className="empty-state [&>p]:text-subtle! [&>p]:opacity-100!">
       <div className="empty-icon">—</div>
       <strong>{title}</strong>
       <p>{hint}</p>
       {action && (
-        <button className="button secondary" onClick={action}>
+        <button className="button secondary min-h-[44px]" onClick={action}>
           {actionLabel}
         </button>
       )}
@@ -1723,15 +1792,30 @@ function EntityList({
   onDelete?: (index: number) => void;
   empty: string;
 }) {
+  const actions = (i: number) => (
+    <div className="flex flex-wrap gap-2 md:justify-end">
+      <button className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]!" onClick={() => onEdit(i)}>
+        Ubah
+      </button>
+      {onDelete && (
+        <button
+          className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]! danger-text"
+          onClick={() => onDelete(i)}
+        >
+          Hapus
+        </button>
+      )}
+    </div>
+  );
   return (
     <section className="panel table-panel">
-      <div className="panel-head">
+      <div className="panel-head flex-wrap gap-3">
         <div>
           <h2>{title}</h2>
           <p>{description}</p>
         </div>
-        <button className="button primary" onClick={onAdd}>
-          ＋ {addLabel}
+        <button className="button primary min-h-[44px] max-md:w-full" onClick={onAdd}>
+          <Plus size={16} aria-hidden="true" /> {addLabel}
         </button>
       </div>
       {!rows.length ? (
@@ -1742,54 +1826,61 @@ function EntityList({
           actionLabel={addLabel}
         />
       ) : (
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                {headers.map((h) => (
-                  <th key={h}>{h}</th>
-                ))}
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, i) => (
-                <tr key={i}>
-                  {row.map((v, j) => (
-                    <td key={j}>
-                      {j === 1 && (v === "Aktif" || v === "Nonaktif") ? (
-                        <span
-                          className={
-                            v === "Aktif"
-                              ? "status status-terverifikasi"
-                              : "status status-perlu_perbaikan"
-                          }
-                        >
-                          {v}
-                        </span>
-                      ) : (
-                        v
-                      )}
-                    </td>
+        <>
+          <ul className={mobileListClass} aria-label={title}>
+            {rows.map((row, i) => (
+              <li key={i} className={mobileCardClass}>
+                <dl className="mb-3 grid grid-cols-2 gap-2 text-[12px]">
+                  {row.map((value, column) => (
+                    <div key={column} className="min-w-0">
+                      <dt className="first-letter:uppercase text-subtle">{headers[column].toLowerCase()}</dt>
+                      <dd className="break-words text-sm font-semibold">{value}</dd>
+                    </div>
                   ))}
-                  <td>
-                    <button className="text-button" onClick={() => onEdit(i)}>
-                      Ubah
-                    </button>
-                    {onDelete && (
-                      <button
-                        className="text-button danger-text"
-                        onClick={() => onDelete(i)}
-                      >
-                        Hapus
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                </dl>
+                {actions(i)}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block">
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {headers.map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, i) => (
+                    <tr key={i}>
+                      {row.map((v, j) => (
+                        <td key={j}>
+                          {j === 1 && (v === "Aktif" || v === "Nonaktif") ? (
+                            <span
+                              className={
+                                v === "Aktif"
+                                  ? "status status-terverifikasi"
+                                  : "status status-perlu_perbaikan"
+                              }
+                            >
+                              {v}
+                            </span>
+                          ) : (
+                            v
+                          )}
+                        </td>
+                      ))}
+                      <td>{actions(i)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
     </section>
   );
