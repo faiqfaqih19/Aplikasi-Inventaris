@@ -60,6 +60,19 @@ type Page =
   | "penugasan"
   | "audit"
   | "sinkron";
+type MenuView = { page: Page; studentId: string | null; photo: boolean };
+type MenuEntry = { owner: string; depth: number; view: MenuView };
+const dashboard: MenuView = { page: "dashboard", studentId: null, photo: false };
+const staffPages: Page[] = ["dashboard", "database", "santri", "pencarian", "verifikasi"];
+function menuEntry(owner: string | undefined, state = window.history.state): MenuEntry | undefined {
+  const entry = state?.inventarisMenu as MenuEntry | undefined;
+  return owner && entry?.owner === owner ? entry : undefined;
+}
+function allowedView(view: MenuView, role: Role): MenuView {
+  if (role !== "admin" && !staffPages.includes(view.page)) return dashboard;
+  return role === "koordinator" && view.photo ? { ...view, photo: false } : view;
+}
+
 type DashboardStats = {
   totals: { menunggu_verifikasi: number; perlu_perbaikan: number };
   rooms: (Room & { total_santri: number; santri_terdata: number; santri_difoto: number })[];
@@ -75,7 +88,34 @@ function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [page, setPage] = useState<Page>("dashboard");
+  const [view, setView] = useState(dashboard);
+  const { page, studentId: selectedStudentId, photo: quickPhotoOpen } = view;
+  const activeView = useRef(view);
+  const sessionRef = useRef<Session | null>(null);
+  const menuRestored = useRef(false);
+  const applyView = useCallback((next: MenuView) => {
+    activeView.current = next;
+    setView(next);
+  }, []);
+  const navigate = useCallback((nextPage: Page, studentId: string | null = null, photo = false, replace = false) => {
+    const previous = activeView.current;
+    if (previous.page === nextPage && previous.studentId === studentId && previous.photo === photo) return;
+    const owner = sessionRef.current?.user.id;
+    if (!owner) return;
+    const current = menuEntry(owner);
+    const depth = current?.depth ?? 0;
+    if (!current && !replace) window.history.replaceState({ ...window.history.state, inventarisMenu: { owner, depth, view: previous } }, "");
+    const next = { page: nextPage, studentId, photo };
+    const state = { ...window.history.state, inventarisMenu: { owner, depth: depth + (replace ? 0 : 1), view: next } };
+    if (replace) window.history.replaceState(state, "");
+    else window.history.pushState(state, "");
+    applyView(next);
+  }, [applyView]);
+  const backFromDetail = () => {
+    const entry = menuEntry(sessionRef.current?.user.id);
+    if (entry && entry.depth > 0) window.history.back();
+    else navigate(page, quickPhotoOpen ? selectedStudentId : null, false, true);
+  };
   const [rooms, setRooms] = useState<Room[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -93,7 +133,6 @@ function App() {
   const [filterStatus, setFilterStatus] = useState("");
   const [pageSize, setPageSize] = useState(20); // 0 = semua
   const [studentPage, setStudentPage] = useState(1);
-  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [csv, setCsv] = useState("");
   const [importResult, setImportResult] = useState<{
     inserted: number;
@@ -102,14 +141,12 @@ function App() {
   } | null>(null);
   const [modal, setModal] = useState("");
   const [helpOpen, setHelpOpen] = useState(false);
-  const [quickPhotoOpen, setQuickPhotoOpen] = useState(false);
   const [photoTick, setPhotoTick] = useState(0);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [quickInspectId, setQuickInspectId] = useState<string | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [editing, setEditing] = useState<Record<string, string | boolean>>({});
   const [form, setForm] = useState<Record<string, string | boolean>>({});
-  const sessionRef = useRef<Session | null>(null);
   const generation = useRef(0);
   const deepLinkHandledRef = useRef<string | null>(null);
   const isAdmin = profile?.role === "admin";
@@ -129,18 +166,18 @@ function App() {
     staffDeletePending.current = false;
     setAssignments([]);
     setDashboardStats(null);
-    setPage("dashboard");
-    setSelectedStudentId(null);
+    menuRestored.current = false;
+    applyView(dashboard);
     setQuery("");
     setFilterRoom("");
     setModal("");
-    setQuickPhotoOpen(false);
+    setHelpOpen(false);
     setQuickJumpOpen(false);
     setQuickInspectId(null);
     setNotice("");
     setError(message);
     setBusy(false);
-  }, []);
+  }, [applyView]);
 
   const api = useCallback(
     async <T,>(path: string, options: RequestInit = {}): Promise<T> => {
@@ -224,9 +261,14 @@ function App() {
       setStudents(s);
       setCategories(c);
       setDashboardStats(d);
-      const santriParam = new URLSearchParams(window.location.search)
-        .get("santri")
-        ?.trim();
+      const restored = !menuRestored.current && menuEntry(activeSession.user.id);
+      menuRestored.current = true;
+      if (restored) {
+        const next = allowedView(restored.view, me.role);
+        applyView(next.studentId && !s.some((student) => student.id === next.studentId) ? dashboard : next);
+      }
+      const santriParam = new URLSearchParams(window.location.search).get("santri")?.trim();
+      if (restored && santriParam) deepLinkHandledRef.current = `${activeSession.user.id}:${santriParam}`;
       const deepLinkKey = santriParam
         ? `${activeSession.user.id}:${santriParam}`
         : null;
@@ -238,15 +280,10 @@ function App() {
         deepLinkHandledRef.current = deepLinkKey;
         const targetStudent = s.find((item) => item.id === santriParam);
         if (targetStudent) {
-          setSelectedStudentId(targetStudent.id);
-          setPage("santri");
-          // Dari QR dengan &foto=1 langsung buka form foto untuk santri ini.
-          // ponytail: hanya dibaca sekali per muat halaman; tidak menyimpan ke URL.
-          if ((me.role === "musyrifah" || me.role === "admin") && new URLSearchParams(window.location.search).get("foto") === "1") {
-            setQuickPhotoOpen(true);
-          }
+          // QR opens an entry point, not history created before a user gesture.
+          const photo = (me.role === "musyrifah" || me.role === "admin") && new URLSearchParams(window.location.search).get("foto") === "1";
+          navigate("santri", targetStudent.id, photo, true);
         } else {
-          setSelectedStudentId(null);
           setError(
             "Data santri tidak ditemukan atau Anda tidak memiliki akses ke kamar santri tersebut.",
           );
@@ -270,7 +307,7 @@ function App() {
     } finally {
       if (generation.current === requestGeneration) setBusy(false);
     }
-  }, [api, clearAccountData]);
+  }, [api, applyView, clearAccountData, navigate]);
 
   useEffect(() => {
     if (!supabase) {
@@ -307,6 +344,23 @@ function App() {
   useEffect(() => {
     if (session) void load();
   }, [session, load]);
+  const role = profile?.role;
+  useEffect(() => {
+    if (!role || role === "wali") return;
+    const onPopState = (event: PopStateEvent) => {
+      if (!sessionRef.current) return;
+      const next = menuEntry(sessionRef.current.user.id, event.state)?.view;
+      applyView(next ? allowedView(next, role) : dashboard);
+      setModal("");
+      setHelpOpen(false);
+      setQuickJumpOpen(false);
+      setQuickInspectId(null);
+      setError("");
+      setNotice("");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [role, applyView]);
   useEffect(() => {
     if (!session || !profile || profile.role === "wali") return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -478,7 +532,7 @@ function App() {
     kategori: "Kategori Pakaian",
     staff: "Akun Petugas",
     penugasan: "Penugasan Kamar",
-    audit: "Audit Log",
+    audit: "Log Audit",
     sinkron: "Monitor Sinkron",
   };
   if (!authReady)
@@ -588,7 +642,7 @@ function App() {
             label: "Penugasan Kamar",
             group: "PENGELOLAAN",
           },
-          { id: "audit" as Page, label: "Audit Log", group: "PENGELOLAAN" },
+          { id: "audit" as Page, label: "Log Audit", group: "PENGELOLAAN" },
           { id: "sinkron" as Page, label: "Monitor Sinkron", group: "PENGELOLAAN" },
         ]
       : []),
@@ -680,7 +734,7 @@ function App() {
       <button
         type="button"
         className="text-button min-h-[44px] min-w-[44px] rounded-md max-md:bg-[var(--inv-cream)]!"
-        onClick={() => setSelectedStudentId(s.id)}
+        onClick={() => navigate("santri", s.id)}
       >
         Galeri
       </button>
@@ -813,16 +867,14 @@ function App() {
         busy={busy}
         onSearchChange={(value) => setQuery(value)}
         onSearchSubmit={() => {
-          setSelectedStudentId(null);
-          setPage("santri");
+          navigate("santri");
         }}
         onSelectPage={(nextPage) => {
-          setPage(nextPage);
-          setSelectedStudentId(null);
+          navigate(nextPage);
           setError("");
           setNotice("");
         }}
-        onQuickPhoto={() => setQuickPhotoOpen(true)}
+        onQuickPhoto={() => navigate(page, selectedStudentId, true)}
         onOpenQuickJump={() => setQuickJumpOpen(true)}
         onOpenImport={
           isAdmin ? () => startEdit({}, "Impor Santri") : undefined
@@ -830,8 +882,7 @@ function App() {
         onOpenHelp={() => setHelpOpen(true)}
         onRefresh={() => void load()}
         onOpenAttention={() => {
-          setSelectedStudentId(null);
-          setPage("verifikasi");
+          navigate("verifikasi");
         }}
         onLogout={signOut}
       >
@@ -859,8 +910,7 @@ function App() {
                 setFilterClass("");
                 setFilterStatus("");
                 setStudentPage(1);
-                setSelectedStudentId(null);
-                setPage("santri");
+                navigate("santri");
               }}
             />
           )}
@@ -871,8 +921,7 @@ function App() {
               canRecord={profile.role === "admin" || profile.role === "musyrifah"}
               canVerify={isAdmin || isCoordinator}
               onOpenStudentGallery={(id) => {
-                setSelectedStudentId(id);
-                setPage("santri");
+                navigate("santri", id);
               }}
               onGlobalRefresh={load}
             />
@@ -887,9 +936,9 @@ function App() {
               canIssueWaliQr={isAdmin}
               token={session?.access_token}
               api={api}
-              onBack={() => setSelectedStudentId(null)}
+              onBack={backFromDetail}
               onStudentUpdated={load}
-              onQuickPhoto={() => setQuickPhotoOpen(true)}
+              onQuickPhoto={() => navigate(page, selectedStudentId, true)}
               refreshTick={photoTick}
             />
           )}
@@ -970,7 +1019,7 @@ function App() {
                     <ul className={mobileListClass} aria-label="Daftar santri">
                       {visibleStudents.map((s) => (
                         <li key={s.id} className={mobileCardClass}>
-                          <button type="button" className="flex min-h-[44px] w-full min-w-0 items-start gap-3 rounded-md text-left" onClick={() => setSelectedStudentId(s.id)}>
+                          <button type="button" className="flex min-h-[44px] w-full min-w-0 items-start gap-3 rounded-md text-left" onClick={() => navigate("santri", s.id)}>
                             <span className="student-avatar shrink-0" aria-hidden="true">{s.nama.charAt(0)}</span>
                             <span className="min-w-0">
                               <strong className="block break-words text-sm leading-snug">{s.nama}</strong>
@@ -1005,7 +1054,7 @@ function App() {
                                   <button
                                     type="button"
                                     className="table-person-button"
-                                    onClick={() => setSelectedStudentId(s.id)}
+                                    onClick={() => navigate("santri", s.id)}
                                   >
                                     <span className="table-person">
                                       <span className="student-avatar">
@@ -1055,8 +1104,7 @@ function App() {
               token={session?.access_token}
               api={api}
               onOpenStudent={(id) => {
-                setSelectedStudentId(id);
-                setPage("santri");
+                navigate("santri", id);
               }}
             />
           )}
@@ -1067,8 +1115,7 @@ function App() {
               rooms={rooms}
               api={api}
               onOpenStudent={(id) => {
-                setSelectedStudentId(id);
-                setPage("santri");
+                navigate("santri", id);
               }}
               onRefresh={load}
             />
@@ -1668,7 +1715,7 @@ function App() {
           aria-modal="true"
           aria-label="Input foto pakaian"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setQuickPhotoOpen(false);
+            if (e.target === e.currentTarget) backFromDetail();
           }}
         >
           <QuickPhotoCapture
@@ -1678,15 +1725,14 @@ function App() {
             token={session?.access_token}
             api={api}
             defaultStudentId={selectedStudentId}
-            onClose={() => setQuickPhotoOpen(false)}
+            onClose={backFromDetail}
             onSaved={async (studentId: string, openGallery?: boolean) => {
               // Tidak ditunggu: spinner simpan selesai setelah foto ter-upload, bukan setelah reload seluruh data.
               void load();
               setPhotoTick((tick) => tick + 1);
-              if (openGallery) {
-                setSelectedStudentId(studentId);
-                setPage("santri");
-                setQuickPhotoOpen(false);
+              if (openGallery && activeView.current === view) {
+                if (page === "santri" && selectedStudentId === studentId) backFromDetail();
+                else navigate("santri", studentId, false, true);
               }
             }}
           />
@@ -1708,12 +1754,10 @@ function App() {
         }}
         onSelectRoom={(kamarId) => {
           setFilterRoom(kamarId);
-          setSelectedStudentId(null);
-          setPage("santri");
+          navigate("santri");
         }}
         onSelectPage={(pageKey) => {
-          setSelectedStudentId(null);
-          setPage(pageKey as Page);
+          navigate(pageKey as Page);
         }}
       />
       {quickInspectId && page !== "database" && (
@@ -1727,8 +1771,7 @@ function App() {
           onClose={() => setQuickInspectId(null)}
           onOpenFullGallery={(santriId) => {
             setQuickInspectId(null);
-            setSelectedStudentId(santriId);
-            setPage("santri");
+            navigate("santri", santriId);
           }}
           onDataChanged={load}
         />

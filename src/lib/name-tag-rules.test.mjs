@@ -11,6 +11,7 @@ const expected = {
   'Baju dan Topi Renang': ['Baju: kerah belakang bagian dalam', 'Topi: di tengkuk'],
   'Seragam Sekolah': ['Jilbab: pojok salah satu sisi', 'Atasan/Gamis: dada luar sebelah kiri', 'Rok: ban pinggang luar'],
   'Set Sprei': ['Pojok salah satu sisi'],
+  'Selimut': ['Pojok salah satu sisi'],
   'Celana Dalam': ['Bawah ban pinggang depan'],
   'BH/Miniset': ['Ban bagian luar'],
   'Kaos Dalam': ['Ban bawah bagian dalam'],
@@ -26,18 +27,18 @@ const expected = {
   'Sandal': ['Alas bawah'],
 };
 
-test('letak name tag untuk 19 kategori sesuai ketentuan, kategori lain tanpa panduan', async () => {
+test('letak name tag untuk 20 kategori sesuai ketentuan, kategori lain tanpa panduan', async () => {
   const vite = await createServer({ configFile: false, server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'silent' });
   try {
     const { nameTagPlacements } = await vite.ssrLoadModule('/src/lib/name-tag-rules.ts');
     const { NameTagGuide } = await vite.ssrLoadModule('/src/components/NameTagGuide.tsx');
-    assert.equal(Object.keys(expected).length, 19);
+    assert.equal(Object.keys(expected).length, 20);
     for (const [nama, rows] of Object.entries(expected)) {
       assert.deepEqual(nameTagPlacements(nama), rows, nama);
       assert.deepEqual(nameTagPlacements(`  ${nama.toUpperCase()} `), rows, `${nama} huruf besar/spasi`);
       const html = renderToStaticMarkup(createElement(NameTagGuide, { nama }));
       for (const row of rows) assert.ok(html.replace(/&#x27;|&amp;/g, '').includes(row.replace(/&/g, '')), `${nama}: ${row}`);
-      assert.match(html, /Letak name tag/);
+      assert.match(html, /Letak <i lang="en">name tag<\/i>/);
     }
     assert.equal(nameTagPlacements('Kategori Baru'), null);
     assert.equal(renderToStaticMarkup(createElement(NameTagGuide, { nama: 'Kategori Baru' })), '');

@@ -237,7 +237,7 @@ export function MobileBottomNav({
             className={tabClass(activePage === "dashboard")}
           >
             <Home size={20} strokeWidth={2.1} />
-            <span>Dashboard</span>
+            <i lang="en">Dashboard</i>
           </button>
           <button
             type="button"

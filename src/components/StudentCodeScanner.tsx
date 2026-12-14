@@ -81,7 +81,7 @@ export function startStudentCodeScan(video: HTMLVideoElement, events: {
 
   async function start() {
     if (!navigator.mediaDevices?.getUserMedia) {
-      fail("Kamera tidak tersedia. Buka aplikasi lewat HTTPS dan gunakan browser yang mendukung kamera.");
+      fail("Kamera tidak tersedia. Buka aplikasi lewat HTTPS dan gunakan peramban yang mendukung kamera.");
       return;
     }
     let stream: MediaStream;
@@ -90,7 +90,7 @@ export function startStudentCodeScan(video: HTMLVideoElement, events: {
     } catch (error) {
       const name = error instanceof Error ? error.name : "";
       fail(name === "NotAllowedError" || name === "SecurityError"
-        ? "Izin kamera ditolak atau diblokir. Periksa pengaturan browser."
+        ? "Izin kamera ditolak atau diblokir. Periksa pengaturan peramban."
         : name === "NotFoundError" ? "Kamera tidak ditemukan." : "Kamera tidak dapat dibuka. Periksa apakah kamera sedang digunakan.");
       return;
     }

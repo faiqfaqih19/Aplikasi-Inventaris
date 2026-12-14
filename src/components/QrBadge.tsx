@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, Copy, Printer, QrCode } from "lucide-react";
 
 /**
- * Lightweight, dependency-free ISO/IEC 18004 QR Code encoder (Byte mode, EC Level M, Versions 1-10).
+ * Lightweight, dependency-free ISO/IEC 18004 kode QR encoder (Byte mode, EC Level M, Versions 1-10).
  */
 const GF_EXP = new Uint8Array(512);
 const GF_LOG = new Uint8Array(256);
@@ -103,7 +103,7 @@ function encodeQrMatrix(text: string): boolean[][] {
     return s.totalDataBytes * 8 >= headerBits + bytes.length * 8;
   });
   if (!spec) {
-    throw new Error("Teks terlalu panjang untuk QR Code.");
+    throw new Error("Teks terlalu panjang untuk kode QR.");
   }
 
   // Build data bit stream
@@ -357,7 +357,7 @@ export function QrBadge({
     } catch (e) {
       return {
         matrix: [] as boolean[][],
-        error: e instanceof Error ? e.message : "QR Code gagal dibuat.",
+        error: e instanceof Error ? e.message : "kode QR gagal dibuat.",
       };
     }
   }, [value]);
@@ -401,7 +401,7 @@ export function QrBadge({
               height={size}
               viewBox={`0 0 ${dim} ${dim}`}
               role="img"
-              aria-label={`QR Code identitas ${nama || kode || value}`}
+              aria-label={`kode QR identitas ${nama || kode || value}`}
               shapeRendering="crispEdges"
             >
               <rect width={dim} height={dim} fill="#ffffff" />

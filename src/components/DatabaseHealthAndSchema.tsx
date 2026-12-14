@@ -47,7 +47,7 @@ export function DatabaseHealthView({ overview, onInspectStudent, onFilterRoomInT
   return (
     <div className="space-y-4 text-ink">
       <section className="card space-y-4 p-5">
-        <h2 className="flex items-center gap-2 text-lg font-semibold"><ShieldCheck size={20} aria-hidden="true" /> Skor Kesehatan Database</h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold"><ShieldCheck size={20} aria-hidden="true" /> Skor Kesehatan Basis Data</h2>
         <p className="text-4xl font-semibold tabular-nums">{score}%</p>
         <Meter value={score} label="Skor kesehatan database" />
         <p className="text-sm text-muted">Skor dimulai dari 100: −10 poin per temuan tinggi dan −4 per temuan sedang. Temuan info tidak mengurangi skor.</p>
@@ -67,7 +67,7 @@ export function DatabaseHealthView({ overview, onInspectStudent, onFilterRoomInT
       </section>
 
       <section className="card space-y-3 p-5">
-        <h2 className="text-lg font-semibold">Temuan Database <span className="text-sm font-normal text-muted">({visible.length})</span></h2>
+        <h2 className="text-lg font-semibold">Temuan Basis Data <span className="text-sm font-normal text-muted">({visible.length})</span></h2>
         {visible.length === 0 ? (
           <p className="flex items-center gap-2 text-sm text-muted"><CheckCircle2 size={16} aria-hidden="true" />Tidak ada temuan untuk filter ini.</p>
         ) : (
@@ -129,7 +129,7 @@ const relationChains = [
 ] as const;
 
 const roleScope: Record<DatabaseOverviewPayload["role"], string> = {
-  admin: "Tampilan admin dapat memuat profil staf, penugasan kamar, dan audit terbaru jika tersedia di snapshot.",
+  admin: "Tampilan admin dapat memuat profil staf, penugasan kamar, dan audit terbaru jika tersedia dalam salinan data.",
   koordinator: "Tampilan koordinator memuat data inventaris sesuai akses yang diberikan server.",
   musyrifah: "Tampilan musyrifah mencakup seluruh kamar, tanpa data khusus admin.",
 };
@@ -219,7 +219,7 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
   return (
     <div className="space-y-4 text-ink">
       <section className="card space-y-4 p-5">
-        <h2 className="flex items-center gap-2 text-lg font-semibold"><Layers size={20} aria-hidden="true" /> Peta Relasi Database</h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold"><Layers size={20} aria-hidden="true" /> Peta Relasi Basis Data</h2>
         <ul className="space-y-2" aria-label="Rantai relasi tabel">
           {relationChains.map((chain) => (
             <li key={chain.join("/")} className="flex flex-wrap items-center gap-2">
@@ -232,7 +232,7 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
             </li>
           ))}
         </ul>
-        <p className="text-[12px] text-muted">R2 menyimpan berkas foto; snapshot memuat data dan ringkasannya, bukan berkas foto.</p>
+        <p className="text-[12px] text-muted">R2 menyimpan berkas foto; <i lang="en">snapshot</i> memuat data dan ringkasannya, bukan berkas foto.</p>
         <div className="rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] p-3">
           <h3 className="flex items-center gap-2 text-[16px] font-semibold"><Lock size={15} aria-hidden="true" /> Cakupan RLS · {overview.role}</h3>
           <p className="mt-1 text-sm text-muted">{roleScope[overview.role]} Catatan cakupan tiap tabel tersedia pada pemilih tabel.</p>
@@ -243,19 +243,19 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-lg font-semibold"><Database size={20} aria-hidden="true" /> Penjelajah Data</h2>
           <button type="button" className="button secondary min-h-[44px]" onClick={() => downloadSnapshot(overview)}>
-            <Download size={16} aria-hidden="true" /> Unduh Snapshot JSON
+            <Download size={16} aria-hidden="true" /> <span>Unduh <i lang="en">Snapshot</i> JSON</span>
           </button>
         </div>
         {tables.length > 0 && (
           <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
-            Tabel database
+            Tabel basis data
             <select className="min-h-[44px] min-w-0 max-w-full rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3 py-2 text-ink" value={active.meta ? active.key : ""} onChange={(event) => choose(event.currentTarget.value || "dataset:santri")}>
               <option value="">Pilih tabel…</option>
               {tables.map(({ key, label, meta }) => <option key={key} value={key}>{label} ({meta?.row_count})</option>)}
             </select>
           </label>
         )}
-        <div role="group" aria-label="Dataset snapshot" className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Kumpulan data salinan" className="flex flex-wrap gap-2">
           {datasets.map(({ key, label }) => (
             <button key={key} type="button" aria-pressed={activeKey === `dataset:${key}`}
               className={`button min-h-[44px] ${activeKey === `dataset:${key}` ? "primary" : "secondary"}`} onClick={() => choose(`dataset:${key}`)}>{label}</button>
@@ -269,7 +269,7 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
           </div>
         )}
         {active.meta && !active.firstColumns ? (
-          <p className="text-sm text-muted">Snapshot hanya menyediakan metadata untuk tabel ini.</p>
+          <p className="text-sm text-muted"><i lang="en">Snapshot</i> hanya menyediakan metadata untuk tabel ini.</p>
         ) : (
           <>
             <label className="flex items-center gap-2 rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-3 py-2">
@@ -277,7 +277,7 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
               <input type="search" aria-label={`Cari data ${active.label} di semua kolom`} placeholder="Cari di semua kolom…"
                 className="min-h-[44px] min-w-0 w-full bg-transparent text-sm text-ink" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
             </label>
-            <p className="text-sm text-muted" aria-live="polite">{rows.length} dari {active.rows.length} baris snapshot</p>
+            <p className="text-sm text-muted" aria-live="polite">{rows.length} dari {active.rows.length} baris <i lang="en">snapshot</i></p>
             {rows.length > 0 && <p className="text-[12px] text-subtle md:hidden">Geser untuk melihat kolom lain.</p>}
             {rows.length === 0 ? <p className="text-sm text-muted">{query.trim() ? "Tidak ada hasil yang cocok." : "Belum ada data."}</p> : (
               <div className="table-scroll max-h-96 max-w-full overflow-auto rounded-box border border-[color:var(--inv-mist)]" role="region" aria-label={`Data ${active.label}`} tabIndex={0}>

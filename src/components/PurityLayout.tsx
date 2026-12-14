@@ -256,7 +256,7 @@ export function buildNavSections({
         { key: "kategori", label: "Kategori Pakaian", icon: Tag },
         { key: "staff", label: "Akun Petugas", icon: UserCog },
         { key: "penugasan", label: "Penugasan Kamar", icon: Link2 },
-        { key: "audit", label: "Audit Log", icon: ScrollText },
+        { key: "audit", label: "Log Audit", icon: ScrollText },
         { key: "sinkron", label: "Monitor Sinkron", icon: CloudCog },
       ],
     });
@@ -362,9 +362,9 @@ export function PurityLayout({
           <div className={`sticky top-[env(safe-area-inset-top)] z-30 flex min-w-0 items-center justify-between gap-2 rounded-card border px-2 py-2 md:static md:rounded-none md:border-0 md:p-0 ${scrolled ? "max-md:border-[color:var(--inv-mist)] max-md:bg-[color:var(--inv-cream)] max-md:shadow-card" : "border-transparent max-md:bg-[color:var(--inv-cream)]"}`}>
             <div className="min-w-0">
               <p className="hidden text-[12px] text-muted md:block">
-                Halaman <span className="text-ink">/ {title}</span>
+                Halaman <span className="text-ink">/ {title === "Dashboard" ? <i lang="en">{title}</i> : title}</span>
               </p>
-              <h1 className="truncate text-[18px] font-bold leading-tight text-ink">{title}</h1>
+              <h1 className="truncate text-[18px] font-bold leading-tight text-ink">{title === "Dashboard" ? <i lang="en">{title}</i> : title}</h1>
             </div>
             <div className="flex shrink-0 items-center md:hidden">
               <button
@@ -491,7 +491,7 @@ export function PurityLayout({
 
         <footer className="mt-8 flex flex-col gap-1 text-center text-[12px] text-subtle md:flex-row md:justify-between">
           <span>© 2026 Inventaris Pakaian Santri</span>
-          <span className="hidden md:inline">Tampilan berbasis Purity UI Dashboard (Creative Tim, MIT)</span>
+          <span className="hidden md:inline">Tampilan berbasis <i lang="en">Purity UI Dashboard</i> (Creative Tim, MIT)</span>
         </footer>
       </main>
 

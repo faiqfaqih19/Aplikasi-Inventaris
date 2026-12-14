@@ -111,6 +111,13 @@ async function browserFlow() {
   check(rail.querySelector('[aria-current="page"]')?.textContent.includes('Dashboard'), 'Active dashboard missing');
   nav.click();
   await waitFor(() => row(target.email), 'Staff account row missing');
+  // Go Back and Forward through real same-document browser history.
+  check(history.state !== null, 'Menu navigation did not register browser history');
+  history.back();
+  await waitFor(() => document.querySelector('main h1')?.textContent === 'Dashboard', 'Back did not restore Dashboard');
+  history.forward();
+  await waitFor(() => row(target.email), 'Forward did not restore Akun Petugas');
+  check(staffReads === 1, 'Back/Forward reloaded the app');
   check(nav.getAttribute('aria-current') === 'page', 'Active navigation did not follow selection');
   check(getComputedStyle(document.documentElement).getPropertyValue('--inv-lagoon').trim() === '#2d3a47', 'Missing shared app palette');
   check(getComputedStyle(row(target.email).closest('table').querySelector('th')).color === 'rgb(45, 58, 71)', 'Staff table header not themed');

@@ -444,7 +444,7 @@ export function StudentGallery({
     <div className="gallery-view [&_button]:min-h-[44px] [&_.text-xs]:text-[12px]">
       <div className="gallery-top-bar max-md:[&>button]:w-full">
         <button type="button" className="button secondary min-h-[44px] min-w-[44px]" onClick={onBack}>
-          ← <span>Kembali ke Daftar Santri</span>
+          ← <span>Kembali</span>
         </button>
         <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>button]:grow">
           <button

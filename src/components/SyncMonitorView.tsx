@@ -411,7 +411,7 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
                     <tr>
                       <th>SANTRI</th>
                       <th>UKURAN FOTO</th>
-                      <th>STATUS SYNC</th>
+                      <th>STATUS SINKRONISASI</th>
                       <th>PERCOBAAN</th>
                       <th>KETERANGAN</th>
                       <th aria-label="Tindakan" />

@@ -112,18 +112,46 @@ test('HP: tanpa elemen tertutup, tanpa geser samping, target sentuh >= 44px, tek
         await send('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 2, mobile: true });
         await send('Page.navigate', { url }); await sleep(3200);
         for (const page of plan[role]) {
-          if (page !== 'Dashboard') {
-            if (!await click(nav, page)) {
-              assert.ok(await click(nav, 'Menu'), `${role}/${page}/${w}: tombol Menu tidak ditemukan`);
-              await sleep(200);
-              assert.ok(await click(drawer, page), `${role}/${page}/${w}: halaman tidak ditemukan di laci Menu`);
-              await sleep(300);
-              assert.equal(await ev(`Boolean(document.querySelector(${JSON.stringify(drawer)}))`), false, 'Laci Menu harus menutup');
-            }
-            await sleep(400);
+          if (!await click(nav, page)) {
+            assert.ok(await click(nav, 'Menu'), `${role}/${page}/${w}: tombol Menu tidak ditemukan`);
+            await sleep(200);
+            assert.ok(await click(drawer, page), `${role}/${page}/${w}: halaman tidak ditemukan di laci Menu`);
+            await sleep(300);
+            assert.equal(await ev(`Boolean(document.querySelector(${JSON.stringify(drawer)}))`), false, 'Laci Menu harus menutup');
           }
+          await sleep(400);
           const title = page === 'Santri' ? 'Daftar Santri' : page;
           assert.equal(await ev('document.querySelector("main h1")?.textContent.trim()'), title, `${role}/${page}/${w}: halaman salah`);
+          if (page === 'Santri' && role === 'admin' && w === 390) {
+            assert.ok(await click('main', 'Galeri'));
+            assert.ok(await ev('Boolean(document.querySelector(".gallery-view"))'));
+            await ev('history.back()');
+            await sleep(250);
+            assert.equal(await ev('Boolean(document.querySelector(".gallery-view"))'), false);
+            assert.equal(await ev('document.querySelector("main h1").textContent'), 'Daftar Santri');
+            assert.ok(await click(nav, 'Input Foto Pakaian'));
+            assert.ok(await ev('Boolean(document.querySelector(\'[role="dialog"][aria-label="Input foto pakaian"]\'))'));
+            await ev('history.back()');
+            await sleep(250);
+            assert.equal(await ev('Boolean(document.querySelector(\'[role="dialog"][aria-label="Input foto pakaian"]\'))'), false);
+            assert.equal(await ev('document.querySelector("main h1").textContent'), 'Daftar Santri');
+            await ev('history.back()');
+            await sleep(250);
+            assert.equal(await ev('document.querySelector("main h1").textContent'), 'Dashboard');
+            await ev('history.forward()');
+            await sleep(250);
+            assert.equal(await ev('document.querySelector("main h1").textContent'), 'Daftar Santri');
+            assert.equal(await ev('location.pathname'), '/__audit');
+            await send('Page.reload');
+            await sleep(2500);
+            assert.equal(await ev('document.querySelector("main h1")?.textContent'), 'Daftar Santri', 'Muat ulang harus mempertahankan menu');
+            await ev('history.back()');
+            await sleep(250);
+            assert.equal(await ev('document.querySelector("main h1")?.textContent'), 'Dashboard');
+            await ev('history.forward()');
+            await sleep(250);
+            assert.equal(await ev('document.querySelector("main h1")?.textContent'), 'Daftar Santri');
+          }
           const res = JSON.parse(await ev(probe));
           if (res.overflowX > 0) failures.push(`${role}/${page}/${w}: geser samping ${res.overflowX}px`);
           const uniq = [...new Map(res.issues.map((i) => [i.join('|'), i])).values()];
@@ -151,6 +179,21 @@ test('HP: tanpa elemen tertutup, tanpa geser samping, target sentuh >= 44px, tek
           return { top: r.top, bottom: innerHeight - r.bottom };
         })()`);
         assert.ok(bounds.top >= 58.5 && bounds.bottom >= 33.5, `Dialog keluar dari safe area: ${JSON.stringify(bounds)}`);
+      }
+      if (role === 'admin') {
+        // A direct QR visit is one real browser entry, not synthetic steps Chrome may skip.
+        await send('Page.navigate', { url: 'about:blank' });
+        await sleep(150);
+        const before = await send('Page.getNavigationHistory');
+        await send('Page.navigate', { url: url + '?santri=s3&foto=1' });
+        await sleep(2000);
+        const after = await send('Page.getNavigationHistory');
+        assert.equal(after.result.currentIndex, before.result.currentIndex + 1);
+        assert.ok(await ev('Boolean(document.querySelector(\'[role="dialog"][aria-label="Input foto pakaian"]\'))'));
+        assert.ok(await click('[role="dialog"][aria-label="Input foto pakaian"]', 'Tutup form input cepat'));
+        await sleep(250);
+        assert.ok(await ev('Boolean(document.querySelector(".gallery-view"))'));
+        assert.equal(await ev('location.pathname'), '/__audit');
       }
       ws.close(); browser.kill(); await vite.close(); vite = null;
     }

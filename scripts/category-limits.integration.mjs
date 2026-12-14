@@ -29,7 +29,7 @@ async function call(token, route, status, method = 'GET', body) {
   const json = await res.json();
   assert.ok([status].flat().includes(res.status), `${method} ${route}: ${res.status} ${json.error ?? res.statusText}`);
   if (res.status === 409 && /^(?:\/api\/pakaian|\/api\/wali\/input|\/api\/clothing-match\/commit)/.test(route)) {
-    assert.match(json.error, /\b1 pasang\b/);
+    assert.match(json.error, /\bSelimut\b/.test(json.error) ? /\b2 buah\b/ : /\b1 pasang\b/);
   }
   return Array.isArray(status) ? res.status : json.data;
 }
@@ -59,6 +59,14 @@ test('staff and wali share one footwear slot; uniforms stay uncapped', async () 
     const addStaff = (category, status) => call(staff, '/api/pakaian', status, 'POST', { santri_id: student.id, kategori_id: category.id });
     const addWali = (category, status) => call(wali, '/api/wali/input', status, 'POST', { grant, kategori_id: category.id, request_id: randomUUID() });
     const edit = (id, body, status) => call(staff, `/api/pakaian/${id}`, status, 'PATCH', body);
+
+    const blanket = cats.find(c => c.nama === 'Selimut');
+    assert.equal(blanket?.batas_jumlah, 2, 'Selimut dibatasi dua buah');
+    assert.equal(kategori.find(c => c.id === blanket.id)?.batas_jumlah, 2);
+    await addStaff(blanket, 201);
+    await addWali(blanket, 201);
+    await addStaff(blanket, 409);
+    await addWali(blanket, 409);
 
     const first = await addStaff(footwear, 201);
     const shoes = cats.find(c => c.nama === 'Sepatu');

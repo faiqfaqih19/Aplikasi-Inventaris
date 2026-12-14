@@ -134,7 +134,7 @@ export function DatabaseExplorerView({
   return (
     <section className="database-explorer min-w-0" aria-label="Penjelajah Database">
       <header className="card" style={{ padding: "1.25rem", marginBottom: "1rem" }}>
-        <h2>Penjelajah Database</h2>
+        <h2>Penjelajah Basis Data</h2>
         {overview && (
           <div className="badge" style={{ display: "block", marginBottom: "0.75rem", whiteSpace: "normal" }}>
             <strong>Cakupan akses: {ACCESS_SCOPE[overview.role].label}.</strong>{" "}
@@ -156,7 +156,7 @@ export function DatabaseExplorerView({
       {!token && <p role="status">Masuk untuk melihat data inventaris.</p>}
       {token && error && <p role="alert">{error}</p>}
       {token && exportError && <p role="alert">{exportError}</p>}
-      {token && !overview && !error && <p role="status">Memuat database…</p>}
+      {token && !overview && !error && <p role="status">Memuat basis data…</p>}
 
       {overview && (
         <>

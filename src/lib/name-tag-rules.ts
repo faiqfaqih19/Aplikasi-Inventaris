@@ -6,6 +6,7 @@ const rules: Record<string, string[]> = {
   "baju dan topi renang": ["Baju: kerah belakang bagian dalam", "Topi: di tengkuk"],
   "seragam sekolah": ["Jilbab: pojok salah satu sisi", "Atasan/Gamis: dada luar sebelah kiri", "Rok: ban pinggang luar"],
   "set sprei": ["Pojok salah satu sisi"],
+  selimut: ["Pojok salah satu sisi"],
   "celana dalam": ["Bawah ban pinggang depan"],
   "bh/miniset": ["Ban bagian luar"],
   "kaos dalam": ["Ban bawah bagian dalam"],

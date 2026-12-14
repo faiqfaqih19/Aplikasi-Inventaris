@@ -3,6 +3,13 @@ import { BookOpen } from "lucide-react";
 import { formatCategoryLimit } from "../lib/category-limit";
 import "./ClothingRules.css";
 
+// ponytail: daftar istilah panduan yang disetujui; tandai istilah baru di sini saat panduan berubah.
+const foreign = /\b(jersey|make up|hand & body lotion|hair serum|men|outer|miniset)\b/gi;
+const foreignWords = /^(jersey|make up|hand & body lotion|hair serum|men|outer|miniset)$/i;
+const italicize = (text: string) => text.split(foreign).map((part, index) =>
+  foreignWords.test(part) ? <i lang="en" key={index}>{part}</i> : part,
+);
+
 const ketentuanBusana = [
   "Menutup aurat.",
   "Bahan tidak tipis dan tembus pandang/menerawang.",
@@ -56,7 +63,7 @@ export function ClothingRules({ onContinue, reminderKey, categories = [], paged 
   };
   const nameTagReminder = reminderKey && <dialog ref={reminder} className="name-tag-reminder" aria-labelledby={`${id}-tag-title`} aria-describedby={`${id}-tag-text`}>
     <h2 id={`${id}-tag-title`}>Pengingat Label Nama</h2>
-    <p id={`${id}-tag-text`}>Mohon pasang label nama santri (name tag) pada setiap pakaian sebelum dicatat agar tidak tertukar.</p>
+    <p id={`${id}-tag-text`}>Mohon pasang label nama santri (<i lang="en">name tag</i>) pada setiap pakaian sebelum dicatat agar tidak tertukar.</p>
     <button type="button" className="button primary" onClick={() => {
       acknowledged.add(reminderKey);
       reminder.current?.close();
@@ -64,9 +71,9 @@ export function ClothingRules({ onContinue, reminderKey, categories = [], paged 
     }}>Saya mengerti</button>
   </dialog>;
   const limits = categories.filter(c => c.aktif !== false && c.batas_jumlah !== undefined);
-  const remainingRules = ketentuanPakaian.map((text, index) => <li key={text}>{text}
+  const remainingRules = ketentuanPakaian.map((text, index) => <li key={text}>{italicize(text)}
             {index === 3 && limits.length > 0 && <details><summary>Lihat batas per kategori</summary>
-              <dl>{limits.map(c => <div key={c.nama}><dt>{c.nama}</dt><dd>{formatCategoryLimit(c.nama, c.batas_jumlah ?? null)}</dd></div>)}</dl>
+              <dl>{limits.map(c => <div key={c.nama}><dt>{italicize(c.nama)}</dt><dd>{formatCategoryLimit(c.nama, c.batas_jumlah ?? null)}</dd></div>)}</dl>
             </details>}
           </li>);
   if (paged) {
@@ -84,7 +91,7 @@ export function ClothingRules({ onContinue, reminderKey, categories = [], paged 
       </div>
       <header key={step}><small>Bagian {step + 1} dari 3</small><h3 ref={heading} tabIndex={-1} id={id}>{title}</h3></header>
       {step === 0 && <p>Setiap santri harus berpakaian sopan dan sesuai dengan syariat Islam dengan ketentuan sebagai berikut :</p>}
-      <ol>{step === 2 ? remainingRules : (step === 0 ? ketentuanBusana : ketentuanBarang).map(text => <li key={text}>{text}</li>)}</ol>
+      <ol>{step === 2 ? remainingRules : (step === 0 ? ketentuanBusana : ketentuanBarang).map(text => <li key={text}>{italicize(text)}</li>)}</ol>
       {nameTagReminder}
       <div className="rules-navigation">
         {step > 0 && <button className="button secondary" type="button" onClick={() => navigate(step - 1)}>Kembali</button>}
@@ -101,14 +108,14 @@ export function ClothingRules({ onContinue, reminderKey, categories = [], paged 
         <header><small>Bagian 1 dari 2</small><h3>Ketentuan Pakaian Santri</h3></header>
         <ol>
           <li>Setiap santri harus berpakaian sopan dan sesuai dengan syariat Islam dengan ketentuan sebagai berikut :
-            <ol type="a">{ketentuanBusana.map(text => <li key={text}>{text}</li>)}</ol>
+            <ol type="a">{ketentuanBusana.map(text => <li key={text}>{italicize(text)}</li>)}</ol>
           </li>
           {remainingRules}
         </ol>
       </section>
       <section>
         <header><small>Bagian 2 dari 2</small><h3>Ketentuan Barang Berharga</h3></header>
-        <ol>{ketentuanBarang.map(text => <li key={text}>{text}</li>)}</ol>
+        <ol>{ketentuanBarang.map(text => <li key={text}>{italicize(text)}</li>)}</ol>
       </section>
       {nameTagReminder}
       <button type="button" className="button primary" onClick={continueEntry}>Lanjut ke input pakaian</button>
