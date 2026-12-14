@@ -234,7 +234,7 @@ export function DatabaseSchemaExplorer({ overview, onInspectStudent }: DatabaseS
         </ul>
         <p className="text-xs text-muted">R2 menyimpan berkas foto; snapshot memuat data dan ringkasannya, bukan berkas foto.</p>
         <div className="rounded-box border border-[color:var(--inv-mist)] bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] p-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><Lock size={15} aria-hidden="true" /> Cakupan RLS · {overview.role}</h3>
+          <h3 className="flex items-center gap-2 text-[16px] font-semibold"><Lock size={15} aria-hidden="true" /> Cakupan RLS · {overview.role}</h3>
           <p className="mt-1 text-sm text-muted">{roleScope[overview.role]} Catatan cakupan tiap tabel tersedia pada pemilih tabel.</p>
         </div>
       </section>

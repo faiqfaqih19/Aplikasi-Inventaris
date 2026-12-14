@@ -48,7 +48,7 @@ test('SSR: ringkasan menghitung progres berbobot dari santri yang terdata', () =
 
 test('SSR: ringkasan, petunjuk, jumlah rayon, dan angka di atas bar kamar', () => {
   const html = render({ rooms: [room('a', 'ASIYAH1', 'Kamar Uji A', 2, 1)] });
-  assert.match(html, /Ringkasan Kamar[\s\S]*Progres keseluruhan[\s\S]*Seluruh Kamar/);
+  assert.match(html, /Ringkasan Kamar[\s\S]*Progres Keseluruhan[\s\S]*Seluruh Kamar/);
   assert.equal((html.match(/>1 kamar</g) ?? []).length, 2, 'jumlah kamar di header dan per rayon');
   assert.match(html, /room-dashboard__room-count">1 dari 2 santri<\/span><progress\b[^>]*value="1"[^>]*max="2"/);
 });

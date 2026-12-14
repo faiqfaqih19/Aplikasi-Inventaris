@@ -85,7 +85,7 @@ export function WaliCards({ view, onRetry }: { view: WaliListView; onRetry: () =
   return (
     <section aria-labelledby="wali-list-title" className="card space-y-3 text-[var(--inv-lagoon)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="wali-list-title" className="text-base font-semibold">Pakaian tercatat</h3>
+        <h3 id="wali-list-title" className="text-base font-semibold">Pakaian Tercatat</h3>
         {(view.status === "ready" || hasGroups) && <span className="rounded-full bg-[var(--inv-blush)] px-3 py-1 text-sm font-semibold text-[var(--inv-lagoon)]">{count} item</span>}
       </div>
       {view.status === "loading" && <p role="status">Memuat pakaian…</p>}
@@ -302,7 +302,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
       <section aria-labelledby="wali-title" className="space-y-4">
         <header className="card space-y-3">
           <h2 ref={heading} tabIndex={-1} id="wali-title" className="text-xl font-bold">
-            {phase === "guide" ? "Pendataan pakaian santri" : phase === "form" ? "Input pakaian" : "Profil santri"}
+            {phase === "guide" ? "Pendataan Pakaian Santri" : phase === "form" ? "Input Pakaian" : "Profil Santri"}
           </h2>
           <div className="flex items-start gap-3 rounded-xl border border-[var(--inv-mist)] bg-[var(--inv-cream)] p-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--inv-blush)] text-[var(--inv-lagoon)]">

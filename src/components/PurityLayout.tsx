@@ -94,12 +94,12 @@ function HelpCard({ onOpenHelp }: { onOpenHelp: () => void }) {
       <span className="relative mb-4 flex h-9 w-9 items-center justify-center rounded-box bg-white text-teal-300">
         <CircleHelp size={20} strokeWidth={2.4} />
       </span>
-      <p className="relative text-sm font-bold">Butuh bantuan?</p>
+      <p className="relative text-sm font-bold">Butuh Bantuan?</p>
       <p className="relative mb-3 text-xs">Hubungi admin pondok</p>
       <button
         type="button"
         onClick={onOpenHelp}
-        className="relative w-full rounded-box bg-white py-2.5 text-[10px] font-bold uppercase text-ink hover:bg-white/90"
+        className="relative w-full rounded-box bg-white py-2.5 text-[12px] font-bold uppercase text-ink hover:bg-white/90"
       >
         Panduan Pengguna
       </button>
@@ -168,7 +168,7 @@ function SidebarContent({
                     <span className="truncate">{label}</span>
                   </span>
                   {typeof badge === "number" && badge > 0 && (
-                    <span className="rounded-full bg-teal-300/15 px-2 py-0.5 text-[11px] font-bold text-teal-400">
+                    <span className="rounded-full bg-teal-300/15 px-2 py-0.5 text-[12px] font-bold text-teal-400">
                       {badge}
                     </span>
                   )}
@@ -340,7 +340,7 @@ export function PurityLayout({
                 <p className="text-xs text-muted">
                   Halaman <span className="text-ink">/ {title}</span>
                 </p>
-                <h1 className="text-sm font-bold text-ink">{title}</h1>
+                <h1 className="text-lg font-bold leading-tight text-ink">{title}</h1>
               </div>
               <div className="flex items-center gap-1 md:hidden">
                 <button
@@ -401,7 +401,7 @@ export function PurityLayout({
                 >
                   <Database size={14} className="text-[color:var(--inv-lagoon)]" />
                   <span className="hidden sm:inline">Loncat</span>
-                  <kbd className="rounded bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-1.5 py-0.5 font-sans text-[10px] font-bold text-muted">
+                  <kbd className="rounded bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-1.5 py-0.5 font-sans text-[12px] font-bold text-muted">
                     ⌘K
                   </kbd>
                 </button>

@@ -99,7 +99,7 @@ export function RoomDashboard({ rooms, onOpenRoom, busy, error, onRetry }: {
         </div>
         <div className="room-dashboard__summary">
           <div className="room-dashboard__summary-heading">
-            <h3>Progres keseluruhan</h3>
+            <h3>Progres Keseluruhan</h3>
             {total > 0 && <strong>{percent.format(recorded / total)}</strong>}
           </div>
           {total > 0 ? (

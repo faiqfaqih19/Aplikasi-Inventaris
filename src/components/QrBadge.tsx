@@ -424,7 +424,7 @@ export function QrBadge({
         </div>
 
         <div className="space-y-1.5 text-center sm:text-left">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-300/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-teal-400">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-300/15 px-2.5 py-0.5 text-[12px] font-bold uppercase tracking-wide text-teal-400">
             <QrCode size={12} />
             Kartu Identitas Santri
           </div>
@@ -449,7 +449,7 @@ export function QrBadge({
               </div>
             )}
           </dl>
-          <p className="max-w-xs break-all text-[11px] text-muted">{value}</p>
+          <p className="max-w-xs break-all text-[12px] text-muted">{value}</p>
         </div>
       </div>
 

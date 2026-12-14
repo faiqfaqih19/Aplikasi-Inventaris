@@ -348,7 +348,7 @@ export function VerificationQueue({
       <section className="panel table-panel">
         <div className="panel-head">
           <div>
-            <h2>Antrean verifikasi</h2>
+            <h2>Antrean Verifikasi</h2>
             <p>
               Menampilkan {filtered.length} santri berstatus{" "}
               {statusLabel[activeTab]?.toLowerCase() || activeTab}.
@@ -461,8 +461,8 @@ export function VerificationQueue({
                 <div className="eyebrow">VERIFIKASI SANTRI</div>
                 <h2 id="quick-verify-title">
                   {actionTarget.status === "disetujui"
-                    ? "Setujui pendataan"
-                    : "Minta perbaikan data"}
+                    ? "Setujui Pendataan"
+                    : "Minta Perbaikan Data"}
                 </h2>
               </div>
               <button
@@ -831,7 +831,7 @@ export function AuditLogView({ api }: { api: ApiFn }) {
     <section className="panel table-panel">
       <div className="panel-head">
         <div>
-          <h2>Log audit aktivitas</h2>
+          <h2>Log Audit Aktivitas</h2>
           <p>Catatan perubahan data penting dan aktivitas verifikasi terbaru.</p>
         </div>
         <button
@@ -1014,7 +1014,7 @@ export function VerificationPanel({
     <section className="panel verification-panel">
       <div className="panel-head">
         <div>
-          <h2>Verifikasi pendataan</h2>
+          <h2>Verifikasi Pendataan</h2>
           <p>Riwayat peninjauan dan status kelengkapan data pakaian santri.</p>
         </div>
         <div className="verification-head-actions">
@@ -1088,7 +1088,7 @@ export function VerificationPanel({
         )}
 
         <div className="verification-history">
-          <h3>Riwayat catatan verifikasi</h3>
+          <h3>Riwayat Catatan Verifikasi</h3>
           {loading ? (
             <div className="loading-line">
               <span className="spinner tiny" /> Memuat riwayat verifikasi…

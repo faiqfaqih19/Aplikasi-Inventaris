@@ -164,7 +164,7 @@ async function browserFlow(fixture) {
   };
   const category = () => find('[aria-label="Kategori pakaian"]');
   const rules = () => [...document.querySelectorAll('h2')]
-    .find(el => el.textContent.trim() === 'Panduan sebelum pendataan')?.closest('section');
+    .find(el => el.textContent.trim() === 'Panduan Sebelum Pendataan')?.closest('section');
   const next = () => button('Selanjutnya');
   const back = () => button('Kembali');
   const finish = () => button('Lanjut ke input pakaian');
@@ -219,7 +219,7 @@ async function browserFlow(fixture) {
       'Pengingat harus terlihat di dalam viewport');
     const title = document.getElementById(box.getAttribute('aria-labelledby'));
     const description = document.getElementById(box.getAttribute('aria-describedby'));
-    check(title?.textContent === 'Pengingat label nama' && description?.textContent ===
+    check(title?.textContent === 'Pengingat Label Nama' && description?.textContent ===
       'Mohon pasang label nama santri (name tag) pada setiap pakaian sebelum dicatat agar tidak tertukar.', 'Nama atau isi pengingat salah');
     const ok = box.querySelector('button');
     check(ok.textContent === 'Saya mengerti' && box.querySelectorAll('button').length === 1 && document.activeElement === ok,

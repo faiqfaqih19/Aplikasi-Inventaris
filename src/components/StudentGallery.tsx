@@ -563,7 +563,7 @@ export function StudentGallery({
       ) : filteredItems.length === 0 ? (
         <section className="panel">
           <div className="empty-state">
-            <h3>Belum ada data pakaian</h3>
+            <h3>Belum Ada Data Pakaian</h3>
             <p>
               {canRecord
                 ? "Tambahkan data pakaian dan ambil foto langsung dari HP atau galeri."
@@ -688,7 +688,7 @@ export function StudentGallery({
           >
             <div className="modal-head">
               <div>
-                <h2>{editingItem ? "Ubah data pakaian" : "Tambah pakaian baru"}</h2>
+                <h2>{editingItem ? "Ubah Data Pakaian" : "Tambah Pakaian Baru"}</h2>
                 <p>
                   Santri: <strong>{student.nama}</strong> ({student.kode} · {roomName})
                 </p>

@@ -106,7 +106,7 @@ export function MobileBottomNav({
           </div>
 
           <div className="mb-4">
-            <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-muted">
+            <p className="mb-2 px-1 text-[12px] font-bold uppercase tracking-wider text-muted">
               Pintasan
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -141,7 +141,7 @@ export function MobileBottomNav({
 
           {isAdmin && adminItems.length > 0 && (
             <div className="mb-4">
-              <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-muted">
+              <p className="mb-2 px-1 text-[12px] font-bold uppercase tracking-wider text-muted">
                 Menu Admin
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -218,7 +218,7 @@ export function MobileBottomNav({
             type="button"
             onClick={() => handleSelect("dashboard")}
             className={[
-              "flex flex-col items-center justify-center gap-1 py-1 text-[10px] transition",
+              "flex flex-col items-center justify-center gap-1 py-1 text-[12px] transition",
               activePage === "dashboard"
                 ? "font-bold text-[color:var(--inv-lagoon)]"
                 : "font-medium text-muted hover:text-ink",
@@ -238,7 +238,7 @@ export function MobileBottomNav({
             type="button"
             onClick={() => handleSelect("santri")}
             className={[
-              "flex flex-col items-center justify-center gap-1 py-1 text-[10px] transition",
+              "flex flex-col items-center justify-center gap-1 py-1 text-[12px] transition",
               activePage === "santri"
                 ? "font-bold text-[color:var(--inv-lagoon)]"
                 : "font-medium text-muted hover:text-ink",
@@ -268,7 +268,7 @@ export function MobileBottomNav({
                 >
                   <Camera size={22} strokeWidth={2.3} />
                 </button>
-                <span className="mt-0.5 text-[10px] font-medium text-muted">
+                <span className="mt-0.5 text-[12px] font-medium text-muted">
                   Foto
                 </span>
               </>
@@ -287,7 +287,7 @@ export function MobileBottomNav({
                 </button>
                 <span
                   className={[
-                    "mt-0.5 text-[10px]",
+                    "mt-0.5 text-[12px]",
                     activePage === "pencarian"
                       ? "font-bold text-[color:var(--inv-lagoon)]"
                       : "font-medium text-muted",
@@ -305,7 +305,7 @@ export function MobileBottomNav({
               type="button"
               onClick={() => handleSelect("verifikasi")}
               className={[
-                "relative flex flex-col items-center justify-center gap-1 py-1 text-[10px] transition",
+                "relative flex flex-col items-center justify-center gap-1 py-1 text-[12px] transition",
                 activePage === "verifikasi"
                   ? "font-bold text-[color:var(--inv-lagoon)]"
                   : "font-medium text-muted hover:text-ink",
@@ -321,7 +321,7 @@ export function MobileBottomNav({
                 {pendingVerifyCount > 0 && (
                   <span
                     aria-label={`${pendingVerifyCount} menunggu verifikasi`}
-                    className="absolute -top-1 -right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[color:var(--inv-blush)] border border-[color:var(--inv-rose)] px-1 text-[9px] font-bold text-[color:var(--inv-lagoon)] ring-2 ring-[color:var(--inv-cream)]"
+                    className="absolute -top-1 -right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[color:var(--inv-blush)] border border-[color:var(--inv-rose)] px-1 text-[12px] font-bold text-[color:var(--inv-lagoon)] ring-2 ring-[color:var(--inv-cream)]"
                   >
                     {pendingVerifyCount > 99 ? "99+" : pendingVerifyCount}
                   </span>
@@ -334,7 +334,7 @@ export function MobileBottomNav({
               type="button"
               onClick={() => handleSelect("pencarian")}
               className={[
-                "flex flex-col items-center justify-center gap-1 py-1 text-[10px] transition",
+                "flex flex-col items-center justify-center gap-1 py-1 text-[12px] transition",
                 activePage === "pencarian"
                   ? "font-bold text-[color:var(--inv-lagoon)]"
                   : "font-medium text-muted hover:text-ink",
@@ -354,7 +354,7 @@ export function MobileBottomNav({
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-expanded={menuOpen}
             className={[
-              "flex flex-col items-center justify-center gap-1 py-1 text-[10px] transition",
+              "flex flex-col items-center justify-center gap-1 py-1 text-[12px] transition",
               menuOpen || isAdminPageActive
                 ? "font-bold text-[color:var(--inv-lagoon)]"
                 : "font-medium text-muted hover:text-ink",

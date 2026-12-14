@@ -570,25 +570,25 @@ function App() {
   const nav: { id: Page; label: string; group: string }[] = [
     { id: "dashboard", label: "Ringkasan", group: "UTAMA" },
     { id: "database", label: "Pusat Data & Matriks", group: "UTAMA" },
-    { id: "santri", label: "Data santri", group: "UTAMA" },
-    { id: "pencarian", label: "Cari pakaian", group: "UTAMA" },
+    { id: "santri", label: "Data Santri", group: "UTAMA" },
+    { id: "pencarian", label: "Cari Pakaian", group: "UTAMA" },
     { id: "verifikasi", label: "Verifikasi", group: "UTAMA" },
     ...(isAdmin
       ? [
-          { id: "kamar" as Page, label: "Data kamar", group: "PENGELOLAAN" },
+          { id: "kamar" as Page, label: "Data Kamar", group: "PENGELOLAAN" },
           {
             id: "kategori" as Page,
-            label: "Kategori pakaian",
+            label: "Kategori Pakaian",
             group: "PENGELOLAAN",
           },
-          { id: "staff" as Page, label: "Akun petugas", group: "PENGELOLAAN" },
+          { id: "staff" as Page, label: "Akun Petugas", group: "PENGELOLAAN" },
           {
             id: "penugasan" as Page,
-            label: "Penugasan kamar",
+            label: "Penugasan Kamar",
             group: "PENGELOLAAN",
           },
-          { id: "audit" as Page, label: "Audit log", group: "PENGELOLAAN" },
-          { id: "sinkron" as Page, label: "Monitor sinkron", group: "PENGELOLAAN" },
+          { id: "audit" as Page, label: "Audit Log", group: "PENGELOLAAN" },
+          { id: "sinkron" as Page, label: "Monitor Sinkron", group: "PENGELOLAAN" },
         ]
       : []),
   ];
@@ -659,7 +659,7 @@ function App() {
         onQuickPhoto={() => setQuickPhotoOpen(true)}
         onOpenQuickJump={() => setQuickJumpOpen(true)}
         onOpenImport={
-          isAdmin ? () => startEdit({}, "Impor santri") : undefined
+          isAdmin ? () => startEdit({}, "Impor Santri") : undefined
         }
         onOpenHelp={() => setHelpOpen(true)}
         onRefresh={() => void load()}
@@ -678,7 +678,7 @@ function App() {
               <button
                 className="button primary"
                 aria-label="Tambah santri"
-                onClick={() => startEdit({}, "Tambah santri")}
+                onClick={() => startEdit({}, "Tambah Santri")}
               >
                 ＋ <span>Tambah santri</span>
               </button>
@@ -811,7 +811,7 @@ function App() {
                 {isAdmin && (
                   <button
                     className="button secondary"
-                    onClick={() => startEdit({}, "Impor santri")}
+                    onClick={() => startEdit({}, "Impor Santri")}
                   >
                     ↑ <span>Impor CSV</span>
                   </button>
@@ -820,7 +820,7 @@ function App() {
               <section className="panel table-panel">
                 <div className="panel-head">
                   <div>
-                    <h2>Daftar santri</h2>
+                    <h2>Daftar Santri</h2>
                     <p>
                       Menampilkan {filteredStudents.length} dari{" "}
                       {students.length} santri
@@ -832,7 +832,7 @@ function App() {
                     title="Daftar santri masih kosong"
                     hint="Data santri belum ditambahkan. Impor daftar CSV atau tambahkan secara manual."
                     action={
-                      isAdmin ? () => startEdit({}, "Impor santri") : undefined
+                      isAdmin ? () => startEdit({}, "Impor Santri") : undefined
                     }
                     actionLabel="Impor daftar CSV"
                   />
@@ -912,7 +912,7 @@ function App() {
                                           kelas: s.kelas,
                                           kamar_id: s.kamar_id,
                                         },
-                                        "Ubah data santri",
+                                        "Ubah Data Santri",
                                       )
                                     }
                                   >
@@ -990,16 +990,16 @@ function App() {
           {page === "sinkron" && isAdmin && <SyncMonitorView api={api} />}
           {page === "kamar" && isAdmin && (
             <EntityList
-              title="Daftar kamar"
+              title="Daftar Kamar"
               description="Kamar tempat tinggal santri di pondok."
               headers={["KODE", "NAMA KAMAR"]}
               rows={rooms.map((r) => [r.kode, r.nama])}
-              onAdd={() => startEdit({}, "Tambah kamar")}
+              onAdd={() => startEdit({}, "Tambah Kamar")}
               addLabel="Tambah kamar"
               onEdit={(i) =>
                 startEdit(
                   { id: rooms[i].id, kode: rooms[i].kode, nama: rooms[i].nama },
-                  "Ubah kamar",
+                  "Ubah Kamar",
                 )
               }
               onDelete={(i) => {
@@ -1015,14 +1015,14 @@ function App() {
           )}
           {page === "kategori" && isAdmin && (
             <EntityList
-              title="Kategori pakaian"
+              title="Kategori Pakaian"
               description="Kategori digunakan sebagai acuan pendataan pakaian."
               headers={["NAMA KATEGORI", "STATUS"]}
               rows={categories.map((c) => [
                 c.nama,
                 c.aktif ? "Aktif" : "Nonaktif",
               ])}
-              onAdd={() => startEdit({}, "Tambah kategori")}
+              onAdd={() => startEdit({}, "Tambah Kategori")}
               addLabel="Tambah kategori"
               onEdit={(i) =>
                 startEdit(
@@ -1031,7 +1031,7 @@ function App() {
                     nama: categories[i].nama,
                     aktif: categories[i].aktif,
                   },
-                  "Ubah kategori",
+                  "Ubah Kategori",
                 )
               }
               onDelete={(i) => {
@@ -1046,7 +1046,7 @@ function App() {
               <div className="toolbar right">
                 <button
                   className="button primary"
-                  onClick={() => startEdit({ role: "musyrifah" }, "Tambah akun petugas")}
+                  onClick={() => startEdit({ role: "musyrifah" }, "Tambah Akun Petugas")}
                 >
                   ＋ Tambah petugas
                 </button>
@@ -1054,7 +1054,7 @@ function App() {
               <section className="panel table-panel">
                 <div className="panel-head">
                   <div>
-                    <h2>Daftar petugas</h2>
+                    <h2>Daftar Petugas</h2>
                     <p>Akun yang terdaftar pada sistem inventaris.</p>
                   </div>
                 </div>
@@ -1105,7 +1105,7 @@ function App() {
                                       role: u.role,
                                       aktif: u.aktif,
                                     },
-                                    "Ubah akun petugas",
+                                    "Ubah Akun Petugas",
                                   )
                                 }
                               >
@@ -1136,12 +1136,12 @@ function App() {
             <section className="panel assignment-panel">
               <div className="panel-head">
                 <div>
-                  <h2>Penugasan kamar</h2>
+                  <h2>Penugasan Kamar</h2>
                   <p>Tentukan kamar yang dapat dikelola setiap musyrifah.</p>
                 </div>
                 <button
                   className="button primary"
-                  onClick={() => startEdit({}, "Tambah penugasan")}
+                  onClick={() => startEdit({}, "Tambah Penugasan")}
                 >
                   ＋ Tambah penugasan
                 </button>
@@ -1278,7 +1278,7 @@ function App() {
                 {error}
               </div>
             )}
-            {modal.includes("santri") && modal.includes("Impor") ? (
+            {modal.toLowerCase().includes("santri") && modal.includes("Impor") ? (
               <>
                 <p className="muted modal-copy">
                   Unggah berkas CSV dengan kolom{" "}
@@ -1358,7 +1358,7 @@ function App() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (modal.includes("santri"))
+                  if (modal.toLowerCase().includes("santri"))
                     void send(
                       editing.id ? `/api/santri/${editing.id}` : "/api/santri",
                       editing.id ? "PATCH" : "POST",
@@ -1383,7 +1383,7 @@ function App() {
                       editing.id ? "PATCH" : "POST",
                       { nama: form.nama, aktif: form.aktif !== false },
                     );
-                  else if (modal.includes("petugas"))
+                  else if (modal.toLowerCase().includes("petugas"))
                     void send(
                       editing.user_id
                         ? `/api/staff/${editing.user_id}`
@@ -1404,7 +1404,7 @@ function App() {
                             role: form.role,
                           },
                     );
-                  else if (modal.includes("penugasan"))
+                  else if (modal.toLowerCase().includes("penugasan"))
                     void send("/api/penugasan", "POST", {
                       user_id: form.user_id,
                       kamar_id: form.kamar_id,
@@ -1437,7 +1437,7 @@ function App() {
                         </label>
                       )}
                     </>
-                  ) : modal.includes("petugas") ? (
+                  ) : modal.toLowerCase().includes("petugas") ? (
                     <>
                       {field("nama", "Nama lengkap", "Nama petugas")}
                       {!editing.user_id && (
@@ -1498,7 +1498,7 @@ function App() {
                         </label>
                       )}
                     </>
-                  ) : modal.includes("penugasan") ? (
+                  ) : modal.toLowerCase().includes("penugasan") ? (
                     <>
                       <label>
                         Musyrifah

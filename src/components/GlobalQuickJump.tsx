@@ -138,7 +138,7 @@ function QuickJumpDialog({ students, rooms, categories, navItems, onClose, onSel
           }
         }}
       >
-        <h2 id={titleId} className="sr-only">Pencarian cepat</h2>
+        <h2 id={titleId} className="sr-only">Pencarian Cepat</h2>
         <div className="flex items-center gap-2 border-b border-[color:var(--inv-mist)] px-4 py-3">
           <input
             ref={inputRef}

@@ -203,7 +203,7 @@ export function StudentCodeScanner({ onResult, onClose }: {
       }}
     >
       <header>
-        <h2 id={title}>Pindai kode santri</h2>
+        <h2 id={title}>Pindai Kode Santri</h2>
         <button type="button" autoFocus onClick={close}>Tutup</button>
       </header>
       <div className="student-code-scanner-preview" aria-hidden="true">

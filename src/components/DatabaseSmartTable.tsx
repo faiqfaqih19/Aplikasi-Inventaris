@@ -208,8 +208,8 @@ export function DatabaseSmartTable({
     <section aria-label="Tabel database santri" className="card overflow-hidden text-ink">
       <div className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            <Filter aria-hidden="true" size={18} className="text-[color:var(--inv-lagoon)]" /> Data santri
+          <h2 className="flex items-center gap-2 text-[18px] font-semibold">
+            <Filter aria-hidden="true" size={18} className="text-[color:var(--inv-lagoon)]" /> Data Santri
           </h2>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="button secondary" disabled={exportingDataset !== null}

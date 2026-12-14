@@ -93,7 +93,7 @@ export function DatabaseMatrixView({
       </div>
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-ink">Cakupan kategori aktif</h3>
+        <h3 className="mb-2 text-[16px] font-semibold text-ink">Cakupan Kategori Aktif</h3>
         {categories.length ? (
           <div className="flex flex-wrap gap-2">
             {categories.map((category) => {

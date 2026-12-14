@@ -158,7 +158,7 @@ button:disabled {
 .brand small {
   display: block;
   color: #87938e;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 3px;
 }
 .brand-mark {
@@ -187,7 +187,7 @@ button:disabled {
 .nav-heading {
   color: #a0aaa6;
   font-weight: 700;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 1.2px;
   padding: 14px 11px 8px;
 }
@@ -224,7 +224,7 @@ button:disabled {
 }
 .nav-count {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 12px;
   color: #74817b;
   background: #fff;
   padding: 2px 6px;
@@ -264,7 +264,7 @@ button:disabled {
   font-size: 12px;
 }
 .user-details small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 3px;
 }
@@ -311,7 +311,7 @@ button:disabled {
   font-weight: 550;
 }
 .top-user {
-  font-size: 11px;
+  font-size: 12px;
   color: #62706a;
   display: flex;
   gap: 8px;
@@ -338,7 +338,7 @@ button:disabled {
   margin-bottom: 26px;
 }
 .eyebrow {
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 1.3px;
   color: #566574;
   font-weight: 700;
@@ -353,8 +353,9 @@ button:disabled {
 .panel-head p,
 .section-title p {
   margin: 0;
-  color: #86918c;
-  font-size: 12px;
+  color: #566574;
+  font-size: 13px;
+  line-height: 1.5;
 }
 .button {
   border-radius: 6px;
@@ -417,7 +418,7 @@ button:disabled {
     0 0 0 50px #ffffff06;
 }
 .welcome-tag {
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 1.4px;
   color: #a8d1bd;
   font-weight: 700;
@@ -433,7 +434,7 @@ button:disabled {
   margin: 0;
 }
 .welcome-date {
-  font-size: 11px;
+  font-size: 12px;
   color: #c0d7cd;
   z-index: 1;
 }
@@ -445,7 +446,9 @@ button:disabled {
 }
 .section-title h2,
 .panel-head h2 {
-  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 700;
+  font-size: 18px;
   margin: 0 0 5px;
   letter-spacing: -0.1px;
 }
@@ -465,7 +468,7 @@ button:disabled {
   min-height: 119px;
 }
 .stat-label {
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.8px;
   color: #8b9691;
   font-weight: 700;
@@ -478,7 +481,7 @@ button:disabled {
   color: #25332d;
 }
 .stat-note {
-  font-size: 10px;
+  font-size: 12px;
   color: #89948f;
 }
 .dashboard-grid {
@@ -506,7 +509,7 @@ button:disabled {
   background: none;
   color: var(--green);
   font-weight: 600;
-  font-size: 11px;
+  font-size: 12px;
   padding: 6px;
 }
 .text-button:hover {
@@ -532,7 +535,7 @@ button:disabled {
 .student-avatar {
   width: 31px;
   height: 31px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .student-name {
   flex: 1;
@@ -546,16 +549,16 @@ button:disabled {
   text-overflow: ellipsis;
 }
 .student-name strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .student-name small {
-  font-size: 10px;
+  font-size: 12px;
   color: #8a9690;
   margin-top: 3px;
 }
 .room-chip {
-  font-size: 9px;
+  font-size: 12px;
   color: #67766e;
   background: #f2f5f3;
   border-radius: 4px;
@@ -567,7 +570,7 @@ button:disabled {
   align-items: center;
   border-radius: 20px;
   padding: 4px 8px;
-  font-size: 9px;
+  font-size: 12px;
   white-space: nowrap;
   font-weight: 550;
 }
@@ -599,12 +602,12 @@ button:disabled {
   align-items: center;
   padding: 9px 0;
   color: #56635d;
-  font-size: 11px;
+  font-size: 12px;
   border-bottom: 1px solid #f1f3f2;
 }
 .status-summary strong {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   color: #27352f;
 }
 .status-marker {
@@ -635,7 +638,7 @@ button:disabled {
 .access-note strong,
 .access-note span {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
 }
 .access-note strong {
   color: #405149;
@@ -674,7 +677,7 @@ button:disabled {
   outline: 0 !important;
   min-width: 0;
   width: 100%;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink);
 }
 select {
@@ -684,7 +687,7 @@ select {
   background: #fff;
   color: #52615a;
   padding: 0 10px;
-  font-size: 11px;
+  font-size: 12px;
   max-width: 100%;
 }
 .table-panel .panel-head {
@@ -705,7 +708,7 @@ th {
   border-top: 1px solid #eef1ef;
   border-bottom: 1px solid #e9eeeb;
   color: #87928d;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.6px;
   font-weight: 700;
   padding: 11px 16px;
@@ -715,7 +718,7 @@ td {
   padding: 11px 16px;
   border-bottom: 1px solid #eef1ef;
   color: #5b6862;
-  font-size: 11px;
+  font-size: 12px;
 }
 tbody tr:last-child td {
   border-bottom: 0;
@@ -734,12 +737,12 @@ tbody tr:hover {
   display: block;
 }
 .table-person strong {
-  font-size: 11px;
+  font-size: 12px;
   color: #34423b;
   font-weight: 600;
 }
 .table-person small {
-  font-size: 10px;
+  font-size: 12px;
   color: #89948f;
   margin-top: 3px;
 }
@@ -763,7 +766,7 @@ tbody tr:hover {
   font-size: 12px;
 }
 .empty-state p {
-  font-size: 11px;
+  font-size: 12px;
   color: #89948f;
   max-width: 340px;
   margin: 6px auto 14px;
@@ -776,7 +779,7 @@ tbody tr:hover {
   padding: 28px 0 20px;
   text-align: center;
   color: #a0aaa5;
-  font-size: 10px;
+  font-size: 12px;
 }
 .footer span {
   padding: 0 5px;
@@ -784,7 +787,7 @@ tbody tr:hover {
 .alert {
   border-radius: 6px;
   padding: 11px 13px;
-  font-size: 11px;
+  font-size: 12px;
   margin: 0 0 14px;
   line-height: 1.5;
   display: flex;
@@ -812,7 +815,7 @@ tbody tr:hover {
 }
 .loading-line {
   color: #708078;
-  font-size: 11px;
+  font-size: 12px;
   margin: -12px 0 14px;
   display: flex;
   align-items: center;
@@ -878,7 +881,7 @@ tbody tr:hover {
 .login-card label,
 .modal label {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: #44534c;
   margin-bottom: 15px;
@@ -912,7 +915,7 @@ tbody tr:hover {
   padding-top: 16px;
   text-align: center;
   color: #465565;
-  font-size: 10px;
+  font-size: 12px;
 }
 .login-aside {
   background: linear-gradient(135deg, #4fd1c5 0%, #38b2ac 55%, #313860 100%);
@@ -946,7 +949,7 @@ tbody tr:hover {
 }
 .aside-content small {
   color: rgba(255, 255, 255, 0.8);
-  font-size: 11px;
+  font-size: 12px;
 }
 .modal-backdrop {
   position: fixed;
@@ -982,7 +985,7 @@ tbody tr:hover {
   margin: -7px 0 15px;
 }
 .modal-copy code {
-  font-size: 10px;
+  font-size: 12px;
   color: #3c594c;
   background: #eff5f1;
   padding: 2px 4px;
@@ -1024,14 +1027,14 @@ tbody tr:hover {
 }
 .file-ready {
   color: #36734c;
-  font-size: 11px;
+  font-size: 12px;
   background: #eef7f0;
   padding: 9px 11px;
   border-radius: 5px;
 }
 .import-result {
   margin-top: 13px;
-  font-size: 11px;
+  font-size: 12px;
   color: #516058;
   display: grid;
   gap: 5px;
@@ -1091,7 +1094,7 @@ tbody tr:hover {
     width: auto;
     margin: 0;
     padding: 9px 10px;
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
     gap: 7px;
   }
@@ -1137,7 +1140,7 @@ tbody tr:hover {
     display: flex;
     align-items: center;
     gap: 7px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .mobile-brand .brand-mark {
     width: 24px;
@@ -1167,7 +1170,7 @@ tbody tr:hover {
   }
   .page-heading .button {
     padding: 8px 9px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .page-heading .button span {
     display: none;
@@ -1195,7 +1198,7 @@ tbody tr:hover {
     margin-top: 9px;
   }
   .stat-label {
-    font-size: 8px;
+    font-size: 12px;
     letter-spacing: 0.4px;
   }
   .dashboard-grid {
@@ -1212,7 +1215,7 @@ tbody tr:hover {
     gap: 7px;
   }
   .mini-row .status {
-    font-size: 8px;
+    font-size: 12px;
     padding: 4px 6px;
   }
   .room-chip {
@@ -1268,7 +1271,7 @@ tbody tr:hover {
   }
   .nav-item {
     padding: 8px 7px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .stats-grid {
     gap: 7px;
@@ -1277,7 +1280,7 @@ tbody tr:hover {
     padding: 11px;
   }
   .stat-label {
-    font-size: 7px;
+    font-size: 12px;
   }
   .mini-row .status {
     max-width: 94px;
@@ -1351,7 +1354,7 @@ tbody tr:hover {
   gap: 4px;
 }
 .banner-stats small {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   opacity: 0.7;
 }
@@ -1399,7 +1402,7 @@ tbody tr:hover {
   left: 10px;
   background: rgba(15, 23, 42, 0.78);
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 999px;
@@ -1418,7 +1421,7 @@ tbody tr:hover {
 }
 .clothing-details small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   opacity: 0.65;
 }
 .clothing-note {
@@ -1524,7 +1527,7 @@ tbody tr:hover {
   color: var(--green-dark);
 }
 .queue-tab-count {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
@@ -1573,7 +1576,7 @@ tbody tr:hover {
   right: 10px;
   background: rgba(165, 78, 69, 0.9);
   color: #fff;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   padding: 4px 8px;
   border-radius: 999px;
@@ -1589,7 +1592,7 @@ tbody tr:hover {
 }
 .search-student-meta {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: #86918c;
   margin-top: 2px;
 }
@@ -1603,7 +1606,7 @@ tbody tr:hover {
 }
 .audit-action-chip {
   display: inline-block;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   color: #314b3f;
   background: #eef5f1;
@@ -1612,7 +1615,7 @@ tbody tr:hover {
   white-space: nowrap;
 }
 .audit-id {
-  font-size: 11px;
+  font-size: 12px;
   color: #4f5f58;
   background: #f4f7f5;
   padding: 2px 6px;
@@ -1645,7 +1648,7 @@ tbody tr:hover {
 }
 .verification-form label {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: #44534c;
 }
@@ -1657,7 +1660,7 @@ tbody tr:hover {
 }
 .verification-history h3 {
   margin: 0 0 10px;
-  font-size: 12px;
+  font-size: 16px;
   color: #34423b;
 }
 .verification-list {
@@ -1683,7 +1686,7 @@ tbody tr:hover {
   margin-bottom: 6px;
 }
 .verification-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: #86918c;
 }
 .verification-note {

@@ -401,7 +401,7 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
                       </td>
                       <td>
                         <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${STATE_BADGE_CLASS[job.state]}`}
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-bold ${STATE_BADGE_CLASS[job.state]}`}
                         >
                           {STATE_LABEL[job.state] || job.state}
                         </span>
@@ -418,7 +418,7 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
                           ) : job.foto?.drive_file_id ? (
                             <p className="break-all text-subtle">
                               Drive ID:{" "}
-                              <code className="rounded bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-1 py-0.5 text-[11px] text-ink">
+                              <code className="rounded bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] px-1 py-0.5 text-[12px] text-ink">
                                 {job.foto.drive_file_id}
                               </code>
                             </p>
@@ -428,7 +428,7 @@ export function SyncMonitorView({ api }: { api: ApiFn }) {
                             </p>
                           )}
                           {job.next_retry_at && job.state !== "succeeded" && (
-                            <p className="mt-0.5 text-[11px] text-muted">
+                            <p className="mt-0.5 text-[12px] text-muted">
                               Coba lagi: {formatDateTime(job.next_retry_at)}
                             </p>
                           )}

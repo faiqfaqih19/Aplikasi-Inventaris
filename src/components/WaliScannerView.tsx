@@ -23,7 +23,7 @@ export function WaliScannerView({ videoRef, message, cameraActive, busy, onRetry
   return (
     <section className="wali-scanner" aria-labelledby={`${id}-title`} aria-busy={busy}>
       <header className="wali-scanner-head">
-        <h2 id={`${id}-title`}>Pindai QR wali</h2>
+        <h2 id={`${id}-title`}>Pindai QR Wali</h2>
         <p>Arahkan kamera ke QR wali: kartu lama atau QR baru dari admin. Jaga QR tetap di dalam bingkai dan cukup terang.</p>
       </header>
       <div className="wali-scanner-stage" data-active={cameraActive}>

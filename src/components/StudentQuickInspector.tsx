@@ -213,7 +213,7 @@ function InspectorDrawer({ santriId, token, canRecord, canVerify, api, onClose, 
                 </section>
               )}
               <section className={sectionClass}>
-                <h3 className="font-semibold">Checklist Kategori Pakaian</h3>
+                <h3 className="font-semibold">Daftar Periksa Kategori Pakaian</h3>
                 {detail.kategori_checklist.length === 0 ? <p className="text-sm text-[#465565]">Belum ada kategori.</p> : (
                   <ul className="grid gap-2 sm:grid-cols-2">
                     {detail.kategori_checklist.map(({ kategori_id, nama, count }) => (

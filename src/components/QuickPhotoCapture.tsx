@@ -337,7 +337,7 @@ export function QuickPhotoCapture({
             <Camera size={22} />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-bold text-[color:var(--inv-lagoon)] leading-tight">
+            <h2 className="text-lg font-bold text-[color:var(--inv-lagoon)] leading-tight">
               Tambah Foto Pakaian
             </h2>
             <p className="text-xs text-[#465565] mt-0.5">
@@ -360,7 +360,7 @@ export function QuickPhotoCapture({
           <div className="rounded-xl border border-[color:var(--inv-sage)] bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] p-4 flex items-start gap-3">
             <CheckCircle2 size={22} className="text-[color:var(--inv-lagoon)] shrink-0 mt-0.5" />
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[color:var(--inv-lagoon)]">
+              <h3 className="text-[16px] font-bold text-[color:var(--inv-lagoon)]">
                 Pakaian &amp; foto berhasil disimpan!
               </h3>
               <p className="text-xs text-[color:var(--inv-lagoon)]/80 mt-1">
@@ -409,7 +409,7 @@ export function QuickPhotoCapture({
               <span className="text-xs font-bold uppercase tracking-wider text-[#465565]">
                 1. Identitas Santri
               </span>
-              <span className="text-[11px] font-medium text-[#465565]">
+              <span className="text-[12px] font-medium text-[#465565]">
                 {filteredStudents.length} santri tersedia
               </span>
             </div>
@@ -562,7 +562,7 @@ export function QuickPhotoCapture({
                   >
                     <ShieldCheck size={18} className="text-[color:var(--inv-lagoon)] shrink-0" />
                     <div className="min-w-0 text-xs text-[color:var(--inv-lagoon)]">
-                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[color:var(--inv-lagoon)]">
+                      <span className="block text-[12px] font-semibold uppercase tracking-wide text-[color:var(--inv-lagoon)]">
                         Konfirmasi Santri
                       </span>
                       <strong className="block truncate">
@@ -589,7 +589,7 @@ export function QuickPhotoCapture({
                       Foto siap disimpan
                     </p>
                     {compressed.warnings.length > 0 && (
-                      <p className="mt-1 text-[11px] font-medium text-amber-700" role="status">
+                      <p className="mt-1 text-[12px] font-medium text-amber-700" role="status">
                         {compressed.warnings.includes("gelap") && "Foto terlihat gelap. "}
                         {compressed.warnings.includes("buram") && "Foto terlihat buram. "}
                         Anda tetap bisa menyimpan, tapi pertimbangkan ambil ulang.
