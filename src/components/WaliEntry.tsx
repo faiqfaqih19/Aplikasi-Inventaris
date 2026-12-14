@@ -220,8 +220,8 @@ export function WaliCards({ view, onRetry, actions }: { view: WaliListView; onRe
   );
 }
 
-export function WaliEntry({ api }: { api: WaliApi }) {
-  const [phase, setPhase] = useState<Phase>("scanning");
+export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: WaliApi; onScanComplete?: () => void; startPaused?: boolean }) {
+  const [phase, setPhase] = useState<Phase>(startPaused ? "idle" : "scanning");
   const [grant, setGrant] = useState<WaliGrant | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -251,6 +251,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
   const rows = Array.from({ length: validAmount ? amount : 0 }, (_, index) => draft.rows[index] ?? blankItem);
 
   useEffect(() => { heading.current?.focus(); }, [phase]);
+  useEffect(() => () => { generation.current += 1; }, []);
 
   function updateDraft(update: (current: Draft) => Draft) {
     setDrafts((current) => ({ ...current, [kategoriId]: update(current[kategoriId] ?? blankDraft) }));
@@ -294,6 +295,7 @@ export function WaliEntry({ api }: { api: WaliApi }) {
       list.clear();
       setGrant(result);
       setPhase("guide");
+      onScanComplete?.();
       void list.load(result.grant);
     } catch (error) {
       if (requestGeneration === generation.current) backToScan(error instanceof Error ? error.message : "QR tidak dapat diproses.");

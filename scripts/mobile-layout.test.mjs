@@ -20,6 +20,7 @@ const plan = {
   admin: ['Dashboard', 'Santri', 'Cari Pakaian', 'Verifikasi', 'Akun Petugas', 'Daftar Kamar', 'Kategori Pakaian', 'Penugasan Kamar', 'Monitor Sinkron'],
   musyrifah: ['Dashboard', 'Santri', 'Cari Pakaian', 'Verifikasi'],
   koordinator: ['Dashboard', 'Santri', 'Cari Pakaian', 'Verifikasi'],
+  wali: [],
 };
 const widths = [360, 390, 430];
 
@@ -62,6 +63,8 @@ test('HP: tanpa elemen tertutup, tanpa geser samping, target sentuh >= 44px, tek
         const real = window.fetch;
         window.fetch = async (p) => { p = String(p); if (!p.startsWith('/api/')) return real(p);
           if (p === '/api/session') return json(${JSON.stringify(profile)});
+          if (p === '/api/wali/scan') return json({ grant: 'uji', expires_in: 600, santri: { nama: 'Santri Batas' }, kategori: [] });
+          if (p === '/api/wali/pakaian') return json({ groups: [] });
           if (p.startsWith('/api/santri')) return json(${JSON.stringify(students)});
           if (p.startsWith('/api/kamar')) return json(${JSON.stringify(rooms)});
           if (p.startsWith('/api/kategori')) return json(cats);
@@ -108,6 +111,47 @@ test('HP: tanpa elemen tertutup, tanpa geser samping, target sentuh >= 44px, tek
         return Boolean(button);
       })()`);
       await send('Page.enable');
+      // Use an external history entry even when no app menu has been clicked.
+      await send('Page.navigate', { url: 'data:text/html,Before%20Inventaris' });
+      await send('Page.navigate', { url });
+      const home = role === 'wali' ? 'Pindai QR Wali' : 'Dashboard';
+      const root = role === 'wali' ? 'main h2' : 'main h1';
+      const heading = () => ev(`document.querySelector(${JSON.stringify(root)})?.textContent.trim()`);
+      for (let i = 0; i < 80 && await heading() !== home; i++) await sleep(100);
+      assert.equal(await heading(), home, `${role}: halaman utama tidak terbuka`);
+      const rootHistory = (await send('Page.getNavigationHistory')).result;
+      for (let i = 0; i < 3; i++) {
+        await ev('history.back()');
+        await sleep(200);
+        assert.equal(await heading(), home, `${role}: Kembali melewati halaman utama`);
+        assert.equal(await ev('location.pathname'), '/__audit');
+        const after = (await send('Page.getNavigationHistory')).result;
+        assert.equal(after.currentIndex, rootHistory.currentIndex);
+        assert.equal(after.entries.length, rootHistory.entries.length);
+      }
+      if (role === 'wali') {
+        assert.ok(await ev(`(async () => {
+          // Stub only the platform barcode detector; the app still reads a real gallery file.
+          globalThis.BarcodeDetector = class { async detect() { return [{ rawValue: 'T-1000' }]; } };
+          const canvas = document.createElement('canvas');
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve));
+          const files = new DataTransfer();
+          files.items.add(new File([blob], 'uji.png', { type: 'image/png' }));
+          const input = document.querySelector('.wali-scanner input[type="file"]');
+          input.files = files.files;
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          return true;
+        })()`));
+        for (let i = 0; i < 50 && !await ev('Boolean(document.querySelector("[data-guide-step]"))'); i++) await sleep(100);
+        assert.ok(await ev('document.querySelector("main").textContent.includes("Santri Batas")'), 'Pindai harus membuka panduan');
+        await ev('history.back()');
+        await sleep(250);
+        assert.equal(await heading(), home);
+        assert.equal(await ev('document.querySelector("main").textContent.includes("Santri Batas")'), false);
+        await ev('history.back()');
+        await sleep(250);
+        assert.equal(await heading(), home);
+      }
       for (const w of widths) {
         await send('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 2, mobile: true });
         await send('Page.navigate', { url }); await sleep(3200);
@@ -181,19 +225,27 @@ test('HP: tanpa elemen tertutup, tanpa geser samping, target sentuh >= 44px, tek
         assert.ok(bounds.top >= 58.5 && bounds.bottom >= 33.5, `Dialog keluar dari safe area: ${JSON.stringify(bounds)}`);
       }
       if (role === 'admin') {
-        // A direct QR visit is one real browser entry, not synthetic steps Chrome may skip.
+        // Direct QR adds a root boundary, but no extra gallery or photo steps.
         await send('Page.navigate', { url: 'about:blank' });
         await sleep(150);
         const before = await send('Page.getNavigationHistory');
         await send('Page.navigate', { url: url + '?santri=s3&foto=1' });
         await sleep(2000);
         const after = await send('Page.getNavigationHistory');
-        assert.equal(after.result.currentIndex, before.result.currentIndex + 1);
+        assert.equal(after.result.currentIndex, before.result.currentIndex + 2);
         assert.ok(await ev('Boolean(document.querySelector(\'[role="dialog"][aria-label="Input foto pakaian"]\'))'));
         assert.ok(await click('[role="dialog"][aria-label="Input foto pakaian"]', 'Tutup form input cepat'));
         await sleep(250);
         assert.ok(await ev('Boolean(document.querySelector(".gallery-view"))'));
         assert.equal(await ev('location.pathname'), '/__audit');
+      }
+      if (role === 'wali') {
+        assert.ok(await click('main header', 'Keluar'));
+        for (let i = 0; i < 40 && !await ev('Boolean(document.querySelector(".login-page"))'); i++) await sleep(100);
+        assert.ok(await ev('Boolean(document.querySelector(".login-page"))'), 'Keluar harus tetap membuka login');
+        await ev('history.back()');
+        await sleep(250);
+        assert.ok(await ev('Boolean(document.querySelector(".login-page"))'), 'Back tidak boleh memulihkan sesi setelah Keluar');
       }
       ws.close(); browser.kill(); await vite.close(); vite = null;
     }

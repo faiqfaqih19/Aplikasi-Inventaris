@@ -61,12 +61,18 @@ type Page =
   | "audit"
   | "sinkron";
 type MenuView = { page: Page; studentId: string | null; photo: boolean };
-type MenuEntry = { owner: string; depth: number; view: MenuView };
+type MenuEntry = { owner: string; depth: number; view: MenuView; bounded: true };
 const dashboard: MenuView = { page: "dashboard", studentId: null, photo: false };
 const staffPages: Page[] = ["dashboard", "database", "santri", "pencarian", "verifikasi"];
 function menuEntry(owner: string | undefined, state = window.history.state): MenuEntry | undefined {
   const entry = state?.inventarisMenu as MenuEntry | undefined;
-  return owner && entry?.owner === owner ? entry : undefined;
+  return owner && entry?.owner === owner && entry.bounded ? entry : undefined;
+}
+function writeMenuEntry(owner: string, depth: number, view: MenuView, replace = false) {
+  const entry: MenuEntry = { owner, depth, view, bounded: true };
+  const state = { ...window.history.state, inventarisMenu: entry };
+  if (replace) window.history.replaceState(state, "");
+  else window.history.pushState(state, "");
 }
 function allowedView(view: MenuView, role: Role): MenuView {
   if (role !== "admin" && !staffPages.includes(view.page)) return dashboard;
@@ -93,6 +99,9 @@ function App() {
   const activeView = useRef(view);
   const sessionRef = useRef<Session | null>(null);
   const menuRestored = useRef(false);
+  const resetMenuOnLogin = useRef(false);
+  const returningHome = useRef(false);
+  const [waliEntryKey, setWaliEntryKey] = useState(0);
   const applyView = useCallback((next: MenuView) => {
     activeView.current = next;
     setView(next);
@@ -104,11 +113,8 @@ function App() {
     if (!owner) return;
     const current = menuEntry(owner);
     const depth = current?.depth ?? 0;
-    if (!current && !replace) window.history.replaceState({ ...window.history.state, inventarisMenu: { owner, depth, view: previous } }, "");
     const next = { page: nextPage, studentId, photo };
-    const state = { ...window.history.state, inventarisMenu: { owner, depth: depth + (replace ? 0 : 1), view: next } };
-    if (replace) window.history.replaceState(state, "");
-    else window.history.pushState(state, "");
+    writeMenuEntry(owner, depth + (replace ? 0 : 1), next, replace);
     applyView(next);
   }, [applyView]);
   const backFromDetail = () => {
@@ -155,6 +161,9 @@ function App() {
   const clearAccountData = useCallback((message = "") => {
     generation.current += 1;
     deepLinkHandledRef.current = null;
+    if (sessionRef.current) resetMenuOnLogin.current = true;
+    returningHome.current = false;
+    setWaliEntryKey(0);
     sessionRef.current = null;
     setSession(null);
     setProfile(null);
@@ -248,6 +257,18 @@ function App() {
         await supabase?.auth.signOut();
         return;
       }
+      const firstLoad = !menuRestored.current;
+      const owner = activeSession.user.id;
+      const restored = firstLoad && !resetMenuOnLogin.current && menuEntry(owner);
+      if (firstLoad) {
+        menuRestored.current = true;
+        resetMenuOnLogin.current = false;
+        if (!restored) {
+          // One boundary entry. Back at the root returns to the existing root entry.
+          writeMenuEntry(owner, -1, dashboard, true);
+          writeMenuEntry(owner, 0, dashboard);
+        }
+      }
       setProfile(me);
       if (me.role === "wali") return;
       const [r, s, c, d] = await Promise.all([
@@ -261,8 +282,6 @@ function App() {
       setStudents(s);
       setCategories(c);
       setDashboardStats(d);
-      const restored = !menuRestored.current && menuEntry(activeSession.user.id);
-      menuRestored.current = true;
       if (restored) {
         const next = allowedView(restored.view, me.role);
         applyView(next.studentId && !s.some((student) => student.id === next.studentId) ? dashboard : next);
@@ -346,11 +365,23 @@ function App() {
   }, [session, load]);
   const role = profile?.role;
   useEffect(() => {
-    if (!role || role === "wali") return;
+    if (!role) return;
     const onPopState = (event: PopStateEvent) => {
-      if (!sessionRef.current) return;
-      const next = menuEntry(sessionRef.current.user.id, event.state)?.view;
-      applyView(next ? allowedView(next, role) : dashboard);
+      const owner = sessionRef.current?.user.id;
+      if (!owner) return;
+      const entry = menuEntry(owner, event.state);
+      if (role === "wali" && !returningHome.current) setWaliEntryKey((key) => key + 1);
+      if (entry?.depth === -1) {
+        returningHome.current = true;
+        window.history.forward();
+      } else if (returningHome.current && entry?.depth === 0) {
+        returningHome.current = false;
+        writeMenuEntry(owner, 0, dashboard, true);
+      } else {
+        returningHome.current = false;
+        applyView(role !== "wali" && entry ? allowedView(entry.view, role) : dashboard);
+      }
+      if (entry?.depth === -1 || role === "wali") applyView(dashboard);
       setModal("");
       setHelpOpen(false);
       setQuickJumpOpen(false);
@@ -618,7 +649,11 @@ function App() {
     <main className="mx-auto max-w-6xl space-y-5 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-[var(--inv-lagoon)] sm:p-6">
       <header className="flex items-center justify-between gap-3 rounded-xl border border-[var(--inv-mist)] bg-[var(--inv-cream)] px-4 py-3"><h1 className="text-xl font-bold">{roleLabel(profile.role)}</h1>
         <button className="button secondary min-h-[44px]" onClick={signOut}>Keluar</button></header>
-      <WaliEntry api={api} />
+      <WaliEntry key={waliEntryKey} api={api} startPaused={waliEntryKey > 0} onScanComplete={() => {
+        const owner = sessionRef.current?.user.id;
+        if (!owner) return;
+        if (menuEntry(owner)?.depth === 0) writeMenuEntry(owner, 1, dashboard);
+      }} />
     </main>
   );
 
