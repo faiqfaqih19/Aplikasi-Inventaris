@@ -84,6 +84,26 @@ function parseBatchBody(body: Record<string, unknown>) {
   return { grant: parseGrant(body.grant), kategori_id: fieldUuid(body.kategori_id), items };
 }
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const sessionLockedMessage = "Akun ini sudah terkunci untuk satu santri. Keluar lalu masuk lagi untuk memindai santri lain.";
+
+// Klaim session_id dari JWT. Token sudah divalidasi authorize() (getUser), jadi cukup decode payload tanpa verifikasi ulang.
+export function sessionIdFromRequest(request: Request): string {
+  const unauthorized = new HttpError(401, "Sesi berakhir. Silakan masuk kembali.");
+  const token = request.headers.get("Authorization")?.match(/^Bearer ([^\s,]+)$/i)?.[1];
+  const payload = token?.split(".")[1];
+  if (!payload) throw unauthorized;
+  let sessionId: unknown;
+  try {
+    const base64 = payload.replaceAll("-", "+").replaceAll("_", "/").padEnd(Math.ceil(payload.length / 4) * 4, "=");
+    sessionId = (JSON.parse(atob(base64)) as { session_id?: unknown }).session_id;
+  } catch {
+    throw unauthorized;
+  }
+  if (typeof sessionId !== "string" || !uuidPattern.test(sessionId)) throw unauthorized;
+  return sessionId;
+}
+
 // Pesan P-series berasal dari fungsi SQL kita sendiri (kalimat Indonesia), bukan dari detail internal DB.
 function dbError(error: { code?: string; message: string } | null): void {
   if (!error) return;
@@ -137,15 +157,21 @@ export async function phaseWali(request: Request, pathname: string, env: PhaseOn
 
     if (pathname === "/api/wali/scan") {
       const qr = parseScanBody(body);
+      const sessionId = sessionIdFromRequest(request);
       await limit(db, `scan:${profile.user_id}`, 20);
       const grant = newWaliToken(grantPrefix);
+      const grantHash = await hashWaliToken(grant);
       const legacy = legacyQrPattern.test(qr);
       const { data, error } = await db.rpc(legacy ? "wali_scan_code" : "wali_scan", {
         ...(legacy ? { p_kode: qr } : { p_token_hash: await hashWaliToken(qr) }),
-        p_grant_hash: await hashWaliToken(grant),
+        p_grant_hash: grantHash,
         p_ttl_seconds: grantTtlSeconds,
       });
       dbError(error);
+      // Sesi hanya boleh terikat ke satu santri. Grant tidak dikembalikan bila bind gagal atau sesi terkunci.
+      const bind = await db.rpc("wali_bind_session", { p_wali_id: profile.user_id, p_session_id: sessionId, p_grant_hash: grantHash });
+      dbError(bind.error);
+      if ((bind.data as { locked?: boolean } | null)?.locked) throw new HttpError(403, sessionLockedMessage);
       return respond({ ...(data as object), grant, expires_in: grantTtlSeconds });
     }
 

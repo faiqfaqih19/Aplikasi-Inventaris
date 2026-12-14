@@ -1,6 +1,6 @@
 import { NameTagGuide } from "./NameTagGuide";
 import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from "react";
-import { ScanLine, Shirt, UserRound } from "lucide-react";
+import { Shirt, UserRound } from "lucide-react";
 import { ClothingRules } from "./ClothingRules";
 import { WaliScannerView } from "./WaliScannerView";
 import { formatCategoryLimit } from "../lib/category-limit";
@@ -17,7 +17,7 @@ export type WaliGrant = {
   kategori: WaliKategori[];
 };
 
-export type WaliItem = { warna: string | null; motif: string | null; ciri_khusus: string | null; status: "aktif" | "diarsipkan" };
+export type WaliItem = { id?: string; punya_foto?: boolean; warna: string | null; motif: string | null; ciri_khusus: string | null; status: "aktif" | "diarsipkan" };
 export type WaliGroup = { kategori_id: string; nama: string; items: WaliItem[] };
 export type WaliListView = { status: "idle" | "loading" | "ready" | "error" | "expired"; groups: WaliGroup[]; message: string };
 
@@ -61,31 +61,141 @@ export function createWaliList(api: (path: string, init: RequestInit) => Promise
   };
 }
 
-function ItemRow({ item }: { item: WaliItem }) {
+export type WaliItemActions = {
+  // Mengembalikan pesan galat, atau null bila sukses (atau sesi berganti).
+  onEdit: (item: WaliItem, kategoriId: string, values: DraftItem) => Promise<string | null>;
+  onDelete: (item: WaliItem, kategoriId: string) => Promise<string | null>;
+};
+
+const rowInput = "min-h-[44px] w-full rounded-lg border border-[var(--inv-mist)] bg-[var(--inv-cream)] px-3 py-2 text-sm text-[var(--inv-lagoon)]";
+const errorText = "text-sm font-semibold text-[color-mix(in_srgb,var(--inv-rose)_55%,var(--inv-lagoon))]";
+
+function ItemRow({ item, kategoriId, nama, actions }: { item: WaliItem; kategoriId: string; nama: string; actions?: WaliItemActions }) {
   const archived = item.status === "diarsipkan";
   const rows: [string, string | null][] = [["Warna", item.warna], ["Motif", item.motif], ["Ciri khusus", item.ciri_khusus]];
+  const id = useId();
+  const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [values, setValues] = useState<DraftItem>(blankItem);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState(false);
+  const pending = useRef(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const manage = !archived && !!item.id && !!actions;
+  const label = `${nama}${item.warna ? ` warna ${item.warna}` : ""}`;
+  const locked = !!item.punya_foto;
+
+  useEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    if (confirming && !node.open) node.showModal();
+    if (!confirming && node.open) node.close();
+  }, [confirming]);
+
+  if (gone) return null;
+
+  function startEdit() {
+    setValues({ warna: item.warna ?? "", motif: item.motif ?? "", ciri_khusus: item.ciri_khusus ?? "" });
+    setError("");
+    setEditing(true);
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!actions || pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const failure = await actions.onEdit(item, kategoriId, values);
+      if (failure) setError(failure);
+      else { setEditing(false); setTimeout(() => editButton.current?.focus()); }
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!actions || pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const failure = await actions.onDelete(item, kategoriId);
+      if (failure) setError(failure);
+      else setGone(true);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
   return (
     <li className={`rounded-lg border border-[var(--inv-mist)] p-3 text-sm ${archived ? "bg-[var(--inv-cream)] text-[var(--inv-lagoon)]" : ""}`}>
       <span className={`mb-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${archived ? "bg-[var(--inv-mist)] text-[var(--inv-lagoon)]" : "bg-[var(--inv-sage)] text-[var(--inv-lagoon)]"}`}>
         {archived ? "Diarsipkan" : "Aktif"}
       </span>
-      <dl className="space-y-0.5">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex gap-2"><dt className="shrink-0 font-medium">{label}</dt><dd className="min-w-0 break-words">{value || "-"}</dd></div>
-        ))}
-      </dl>
+      {editing ? (
+        <form className="space-y-2" onSubmit={submit} aria-busy={busy}>
+          <fieldset disabled={busy} className="min-w-0 space-y-2">
+            {detailFields.map(([field, text, maxLength]) => (
+              <label key={field} className="block min-w-0 space-y-1"><span className="font-medium">{text}</span>
+                <input className={rowInput} value={values[field]} maxLength={maxLength}
+                  onChange={(e) => { const value = e.target.value; setValues((current) => ({ ...current, [field]: value })); }} />
+              </label>
+            ))}
+          </fieldset>
+          {error && <p role="alert" className={errorText}>{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button className="button primary min-h-[44px] min-w-[44px]" type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Simpan"}</button>
+            <button className="button secondary min-h-[44px] min-w-[44px]" type="button" disabled={busy} onClick={() => { setEditing(false); setError(""); setTimeout(() => editButton.current?.focus()); }}>Batal</button>
+          </div>
+        </form>
+      ) : (
+        <dl className="space-y-0.5">
+          {rows.map(([text, value]) => (
+            <div key={text} className="flex gap-2"><dt className="shrink-0 font-medium">{text}</dt><dd className="min-w-0 break-words">{value || "-"}</dd></div>
+          ))}
+        </dl>
+      )}
+      {manage && !editing && (
+        <div className="mt-2 space-y-1">
+          <div className="flex flex-wrap gap-2">
+            <button ref={editButton} className="button secondary min-h-[44px] min-w-[44px]" type="button" aria-label={`Ubah ${label}`} onClick={startEdit}>Ubah</button>
+            <button className="button secondary min-h-[44px] min-w-[44px]" type="button" aria-label={`Hapus ${label}`} disabled={locked || busy}
+              aria-describedby={locked ? `${id}-lock` : undefined} onClick={() => { setError(""); setConfirming(true); }}>Hapus</button>
+          </div>
+          {locked && <p id={`${id}-lock`} className="text-sm">Sudah difoto musyrifah, tidak dapat dihapus wali.</p>}
+          {error && !confirming && <p role="alert" className={errorText}>{error}</p>}
+        </div>
+      )}
+      {manage && (
+        <dialog ref={dialog} aria-labelledby={`${id}-title`} aria-describedby={`${id}-text`} onClose={() => setConfirming(false)}
+          className="m-auto w-[min(92vw,24rem)] rounded-xl border border-[var(--inv-mist)] bg-[var(--inv-cream)] p-4 text-[var(--inv-lagoon)] backdrop:bg-[color-mix(in_srgb,var(--inv-lagoon)_62%,transparent)]">
+          <h3 id={`${id}-title`} className="text-base font-semibold">Hapus Pakaian Ini?</h3>
+          <p id={`${id}-text`} className="my-3 text-sm">Anda akan menghapus {label}. Pakaian yang dihapus tidak dapat dikembalikan.</p>
+          {error && <p role="alert" className={`mb-3 ${errorText}`}>{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button className="button secondary min-h-[44px] min-w-[44px]" type="button" disabled={busy} onClick={() => setConfirming(false)}>Batal</button>
+            <button className="button danger min-h-[44px] min-w-[44px]" type="button" disabled={busy} onClick={() => void remove()}>{busy ? "Menghapus…" : "Ya, Hapus"}</button>
+          </div>
+        </dialog>
+      )}
     </li>
   );
 }
 
-export function WaliCards({ view, onRetry }: { view: WaliListView; onRetry: () => void }) {
+export function WaliCards({ view, onRetry, actions }: { view: WaliListView; onRetry: () => void; actions?: WaliItemActions }) {
   if (view.status === "idle" || view.status === "expired") return null;
   const hasGroups = view.groups.length > 0;
   const count = view.groups.reduce((total, group) => total + group.items.length, 0);
   return (
     <section aria-labelledby="wali-list-title" className="card space-y-3 text-[var(--inv-lagoon)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="wali-list-title" className="text-base font-semibold">Pakaian Tercatat</h3>
+        <h3 id="wali-list-title" tabIndex={-1} className="text-base font-semibold">Pakaian Tercatat</h3>
         {(view.status === "ready" || hasGroups) && <span className="rounded-full bg-[var(--inv-blush)] px-3 py-1 text-sm font-semibold text-[var(--inv-lagoon)]">{count} item</span>}
       </div>
       {view.status === "loading" && <p role="status">Memuat pakaian…</p>}
@@ -101,7 +211,7 @@ export function WaliCards({ view, onRetry }: { view: WaliListView; onRetry: () =
           {view.groups.map((group) => (
             <article key={group.kategori_id} className="min-w-0 rounded-xl border border-[var(--inv-mist)] p-3">
               <h4 className="mb-2 font-semibold">{group.nama}</h4>
-              <ul className="space-y-2">{group.items.map((item, index) => <ItemRow key={index} item={item} />)}</ul>
+              <ul className="space-y-2">{group.items.map((item, index) => <ItemRow key={item.id ?? index} item={item} kategoriId={group.kategori_id} nama={group.nama} actions={actions} />)}</ul>
             </article>
           ))}
         </div>
@@ -291,13 +401,57 @@ export function WaliEntry({ api }: { api: WaliApi }) {
     }
   }
 
+  // Ubah/hapus pakaian aktif. Mengembalikan galat untuk ditampilkan, atau null bila sukses / sesi sudah berganti.
+  async function mutate(action: "ubah" | "hapus", body: Record<string, string>): Promise<{ ok: true } | { ok: false; message: string } | null> {
+    if (!grant) return null;
+    if (Date.now() >= deadline.current || list.get().status === "expired") { backToScan(rescan); return null; }
+    const requestGeneration = generation.current;
+    try {
+      await api(`/api/wali/pakaian/${action}`, json({ grant: grant.grant, ...body }));
+      if (requestGeneration !== generation.current) return null;
+      if (Date.now() >= deadline.current) { backToScan(rescan); return null; }
+      return { ok: true };
+    } catch (error) {
+      if (requestGeneration !== generation.current) return null;
+      const text = error instanceof Error ? error.message : "Perubahan belum tersimpan. Coba lagi.";
+      if (text === rescan) { backToScan(text); return null; }
+      return { ok: false, message: text };
+    }
+  }
+
+  async function editItem(item: WaliItem, _kategoriId: string, values: DraftItem): Promise<string | null> {
+    const result = await mutate("ubah", { pakaian_id: item.id ?? "", ...values });
+    if (!result) return null;
+    if (!result.ok) return result.message;
+    if (grant) {
+      setMessage("Perubahan tersimpan.");
+      void list.load(grant.grant);
+    }
+    return null;
+  }
+
+  async function deleteItem(item: WaliItem, kategoriId: string): Promise<string | null> {
+    const result = await mutate("hapus", { pakaian_id: item.id ?? "" });
+    if (!result) return null;
+    if (!result.ok) {
+      // Galat dari server (mis. pakaian sudah berubah) membuat daftar basi; muat ulang agar kartu sesuai data.
+      if (grant) void list.load(grant.grant);
+      return result.message;
+    }
+    if (grant) {
+      // Kuota ikut turun agar kategori yang tadinya penuh muncul lagi di pilihan.
+      setGrant((current) => current && { ...current, kategori: current.kategori.map((k) => k.id === kategoriId ? { ...k, terisi: Math.max(0, k.terisi - 1) } : k) });
+      setMessage("Pakaian dihapus.");
+      void list.load(grant.grant);
+    }
+    document.getElementById("wali-list-title")?.focus();
+    return null;
+  }
+
   if (grant && view.status !== "expired") {
     const { nama, kelas, kode, kamar } = grant.santri;
     const identity = [["Kelas", kelas], ["Kode santri", kode], ["Kamar", kamar]];
     const inputClass = "w-full rounded-lg border border-[var(--inv-mist)] bg-[var(--inv-cream)] px-3 py-2.5 text-[var(--inv-lagoon)]";
-    const scanAgain = <button className="button secondary" type="button" onClick={() => backToScan("")}>
-      <ScanLine aria-hidden="true" size={16} /> Pindai QR santri lain
-    </button>;
     return (
       <section aria-labelledby="wali-title" className="space-y-4">
         <header className="card space-y-3">
@@ -321,7 +475,6 @@ export function WaliEntry({ api }: { api: WaliApi }) {
         </header>
         {phase === "guide" && <>
           <ClothingRules paged categories={categories} reminderKey={kode ? `wali:${kode}` : `wali-scan:${entryId}:${generation.current}`} onContinue={startForm} />
-          {scanAgain}
         </>}
         {phase === "form" && (
           <form className="card space-y-4" onSubmit={save} aria-busy={busy}>
@@ -376,9 +529,9 @@ export function WaliEntry({ api }: { api: WaliApi }) {
           <p role="status" className={message ? "rounded-lg bg-[var(--inv-sage)] p-3 text-[var(--inv-lagoon)]" : "sr-only"}>{message}</p>
           <div className="flex flex-wrap gap-2">
             <button className="button primary" type="button" onClick={startForm}><Shirt aria-hidden="true" size={16} /> Tambah pakaian</button>
-            {scanAgain}
           </div>
-          <WaliCards view={view} onRetry={() => void list.load(grant.grant)} />
+          <p className="text-sm">Untuk memindai santri lain, keluar lalu masuk lagi.</p>
+          <WaliCards view={view} onRetry={() => void list.load(grant.grant)} actions={{ onEdit: editItem, onDelete: deleteItem }} />
         </>}
       </section>
     );

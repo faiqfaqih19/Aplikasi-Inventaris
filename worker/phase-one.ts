@@ -220,7 +220,7 @@ function requireAdmin(profile: Profile) {
 export function canUseRoute(role: Role, method: string, path: string): boolean {
   if (role === "admin") return true;
   if (path === "/api/session" && method === "GET") return true;
-  if (role === "wali") return method === "POST" && (path === "/api/wali/scan" || path === "/api/wali/input" || path === "/api/wali/pakaian");
+  if (role === "wali") return method === "POST" && (path === "/api/wali/scan" || path === "/api/wali/input" || path === "/api/wali/pakaian" || path === "/api/wali/pakaian/ubah" || path === "/api/wali/pakaian/hapus");
   const verify = /^\/api\/santri\/[^/]+\/verify$/.test(path);
   if (role === "koordinator") {
     if (method === "POST") return verify;

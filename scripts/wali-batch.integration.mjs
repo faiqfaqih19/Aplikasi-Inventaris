@@ -29,9 +29,12 @@ test('guardian batch on local Supabase', async (t) => {
     const password = randomBytes(24).toString('base64url');
     const { user } = await data(service.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { inventory_profile: { role, nama: 'Batch test' } } }));
     ids.users.push(user.id);
-    const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, opts);
-    const { session } = await data(client.auth.signInWithPassword({ email, password }));
-    return { client, token: session.access_token, id: user.id };
+    const login = async () => {
+      const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, opts);
+      const { session } = await data(client.auth.signInWithPassword({ email, password }));
+      return { client, token: session.access_token, id: user.id };
+    };
+    return { ...(await login()), login };
   }
 
   try {
@@ -63,7 +66,9 @@ test('guardian batch on local Supabase', async (t) => {
     const scan = qr => call('/api/wali/scan', { qr }, 200);
     const { qr } = await issue(a);
     const { grant } = await scan(qr);
-    const { grant: otherGrant } = await scan((await issue(b)).qr);
+    // Satu login hanya boleh satu santri: santri B dipindai oleh login wali kedua (sesi baru).
+    const waliB = await wali.login(); // login ulang akun wali yang sama = sesi baru (database hanya mengizinkan satu akun wali aktif)
+    const { grant: otherGrant } = await call('/api/wali/scan', { qr: (await issue(b)).qr }, 200, waliB);
     const submit = (body, status, actor) => call('/api/wali/input', body, status, actor);
     const rows = student => data(service.from('pakaian').select('id,kategori_id,wali_request_id,warna,motif,ciri_khusus,sumber,created_by,status').eq('santri_id', student));
     const batch = { grant, kategori_id, items: [item({ warna: ' Biru ', motif: ' ', ciri_khusus: ' Bordir ' }), item({ warna: 'Hijau' })] };

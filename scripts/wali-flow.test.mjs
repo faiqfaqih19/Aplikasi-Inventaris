@@ -35,7 +35,9 @@ const matrix = `111111101010111000111
 100000100110101000001
 111111101100101111111`.split('\n').reverse();
 
-const entry = `
+
+// Potongan JS peramban yang dipakai semua skenario.
+const prelude = `
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WaliEntry } from '/src/components/WaliEntry.tsx';
@@ -46,17 +48,10 @@ const el = selector => document.querySelector(selector);
 const text = () => el('main').textContent;
 const button = label => [...document.querySelectorAll('button')].find(node => (node.textContent.trim() === label || (label === "Simpan" && /^Simpan [0-9]+ /.test(node.textContent))));
 const click = label => { const node = button(label); check(node && !node.disabled, 'Missing enabled button: ' + label); node.click(); };
-const quantity = () => el('form input[type="number"]');
-const details = () => [...document.querySelectorAll('form input:not([type="number"])')];
 const setInput = (node, value) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(node, value);
   node.dispatchEvent(new Event('input', { bubbles: true }));
 };
-const entries = [
-  { warna: 'Hijau', motif: 'Polos', ciri_khusus: 'Saku kiri' },
-  { warna: 'Biru', motif: 'Garis', ciri_khusus: 'Kancing kayu' },
-  { warna: 'Merah', motif: 'Kotak', ciri_khusus: 'Jahitan putih' },
-];
 async function until(condition, message) {
   for (let i = 0; i < 100; i++) {
     if (condition()) return;
@@ -64,6 +59,42 @@ async function until(condition, message) {
   }
   throw new Error(message + ' [' + (el('.wali-scanner-status')?.textContent ?? text()) + ']');
 }
+async function scanFromGallery() {
+  const matrix = ${JSON.stringify(matrix)};
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = (matrix.length + 8) * 4;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = '#000';
+  matrix.forEach((row, y) => [...row].forEach((bit, x) => {
+    if (bit === '1') context.fillRect((x + 4) * 4, (y + 4) * 4, 4, 4);
+  }));
+  const transfer = new DataTransfer();
+  const bytes = Uint8Array.fromBase64(canvas.toDataURL().split(',')[1]);
+  transfer.items.add(new File([bytes], 'uji.png', { type: 'image/png' }));
+  const input = el('input[type="file"]');
+  input.files = transfer.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+async function finishGuide() {
+  click('Lanjut ke input pakaian');
+  await until(() => el('dialog[open]'), 'Guide must open name-tag reminder first');
+  check(!el('form') && el('dialog[open]').matches(':modal'), 'Reminder must hold entry');
+  const ok = button('Saya mengerti');
+  check(document.activeElement === ok, 'Acknowledgement must receive focus');
+  click('Saya mengerti');
+}
+`;
+
+const entry = prelude + `
+const quantity = () => el('form input[type="number"]');
+const details = () => [...document.querySelectorAll('form input:not([type="number"])')];
+const entries = [
+  { warna: 'Hijau', motif: 'Polos', ciri_khusus: 'Saku kiri' },
+  { warna: 'Biru', motif: 'Garis', ciri_khusus: 'Kancing kayu' },
+  { warna: 'Merah', motif: 'Kotak', ciri_khusus: 'Jahitan putih' },
+];
 
 const santri = { nama: 'Santri Uji', kelas: '7A', kode: 'T-0042', kamar: 'Kamar Uji' };
 const kategori = [
@@ -112,34 +143,6 @@ const api = async (path, options) => {
   return { count: items.length };
 };
 
-async function scanFromGallery() {
-  const matrix = ${JSON.stringify(matrix)};
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = (matrix.length + 8) * 4;
-  const context = canvas.getContext('2d');
-  context.fillStyle = '#fff';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = '#000';
-  matrix.forEach((row, y) => [...row].forEach((bit, x) => {
-    if (bit === '1') context.fillRect((x + 4) * 4, (y + 4) * 4, 4, 4);
-  }));
-  const transfer = new DataTransfer();
-  const bytes = Uint8Array.fromBase64(canvas.toDataURL().split(',')[1]);
-  transfer.items.add(new File([bytes], 'uji.png', { type: 'image/png' }));
-  const input = el('input[type="file"]');
-  input.files = transfer.files;
-  input.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
-async function finishGuide() {
-  click('Lanjut ke input pakaian');
-  await until(() => el('dialog[open]'), 'Guide must open name-tag reminder first');
-  check(!el('form') && el('dialog[open]').matches(':modal'), 'Reminder must hold entry');
-  const ok = button('Saya mengerti');
-  check(document.activeElement === ok, 'Acknowledgement must receive focus');
-  click('Saya mengerti');
-}
-
 async function flow() {
   createRoot(el('main')).render(createElement(WaliEntry, { api }));
   await until(() => el('video') && el('input[type="file"]') && !el('input[type="file"]').disabled, 'Scanner missing');
@@ -149,6 +152,7 @@ async function flow() {
   check(scans === 1, 'Gallery QR did not decode: ' + text());
   await until(() => el('.clothing-rules'), 'Successful scan must open guide first');
   check(!el('form') && !el('input[type="file"]'), 'Guide must not expose entry or photo controls');
+  check(!button('Pindai QR santri lain') && !/Pindai QR santri lain/.test(text()), 'Guide must not offer scanning another student');
   check(Object.values(santri).every(value => text().includes(value)), 'Guide must show scanned identity');
   while (button('Selanjutnya')) {
     const step = el('[data-guide-step]')?.dataset.guideStep;
@@ -181,7 +185,7 @@ async function flow() {
   click('Simpan');
   await until(() => text().includes('4 item') && values.every(value => text().includes(value)), 'Batch save must open profile with all current cards');
   check(text().includes('3 pakaian tercatat.') && writes.length === 2, 'Successful retry must report its count and send only one POST');
-  check(button('Pindai QR santri lain') && Object.values(santri).every(value => text().includes(value)), 'Profile must retain identity and allow rescan');
+  check(!button('Pindai QR santri lain') && text().includes('Untuk memindai santri lain, keluar lalu masuk lagi.') && Object.values(santri).every(value => text().includes(value)), 'Profile must retain identity but offer no way to scan another student');
   check(!el('form') && !el('input') && !el('video'), 'Profile must stay read-only');
   click('Tambah pakaian');
   await until(() => el('form select')?.value === 'skirt', 'Add again must pick available category');
@@ -229,7 +233,196 @@ async function flow() {
 export { flow };
 `;
 
-test('Wali batch saves three distinct rows, replays safely and isolates the scanned student', { skip: chrome ? false : 'Set CHROME_BIN to test in Chrome' }, async () => {
+
+const editEntry = prelude + `
+const santri = { nama: 'Santri Uji', kelas: '7A', kode: 'T-0042', kamar: 'Kamar Uji' };
+const kategori = [
+  { id: 'shirt', nama: 'Kemeja Uji', batas_jumlah: 2, terisi: 2 },
+  { id: 'skirt', nama: 'Rok Uji', batas_jumlah: null, terisi: 1 },
+];
+const names = { shirt: 'Kemeja Uji', skirt: 'Rok Uji' };
+const store = {
+  shirt: [
+    { id: 'a1', warna: 'Putih', motif: 'Polos', ciri_khusus: 'Saku kiri', status: 'aktif', punya_foto: false },
+    { id: 'a2', warna: 'Biru', motif: null, ciri_khusus: null, status: 'aktif', punya_foto: true },
+    { id: 'a3', warna: 'Krem', motif: null, ciri_khusus: null, status: 'diarsipkan', punya_foto: false },
+  ],
+  skirt: [{ id: 'b1', warna: 'Hitam', motif: null, ciri_khusus: null, status: 'aktif', punya_foto: false }],
+};
+const calls = [];
+let failEdit = true;
+let expireEdit = false;
+let failDelete = false;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const api = async (path, options) => {
+  const body = JSON.parse(options.body);
+  check(options.method === 'POST', 'Wali API must use POST');
+  if (path === '/api/wali/scan') return { grant: 'WG1-1', expires_in: 600, santri, kategori };
+  check(body.grant === 'WG1-1', 'Use only current scan grant');
+  if (path === '/api/wali/pakaian') {
+    return { groups: Object.entries(store).filter(([, rows]) => rows.length).map(([id, rows]) => ({ kategori_id: id, nama: names[id], items: structuredClone(rows) })) };
+  }
+  calls.push({ path, body });
+  await sleep(60);
+  if (path === '/api/wali/pakaian/ubah') {
+    check(Object.keys(body).sort().join() === 'ciri_khusus,grant,motif,pakaian_id,warna' && ['warna', 'motif', 'ciri_khusus'].every(key => typeof body[key] === 'string'), 'Edit must send all three strings');
+    if (expireEdit) throw new Error('Pindai ulang QR santri untuk melanjutkan.');
+    if (failEdit) { failEdit = false; throw new Error('Jaringan putus'); }
+  } else {
+    check(path === '/api/wali/pakaian/hapus' && Object.keys(body).sort().join() === 'grant,pakaian_id', 'Unexpected request: ' + path);
+    if (failDelete) { failDelete = false; throw new Error('Pakaian tidak ditemukan.'); }
+  }
+  const found = Object.values(store).flat().find(item => item.id === body.pakaian_id);
+  if (!found) throw new Error('Pakaian tidak ditemukan.');
+  if (path.endsWith('/ubah')) {
+    Object.assign(found, { warna: body.warna, motif: body.motif || null, ciri_khusus: body.ciri_khusus || null });
+    return { id: found.id, warna: found.warna, motif: found.motif, ciri_khusus: found.ciri_khusus };
+  }
+  if (found.punya_foto) throw new Error('Pakaian ini sudah difoto musyrifah. Hubungi musyrifah untuk menghapusnya.');
+  for (const key of Object.keys(store)) store[key] = store[key].filter(item => item !== found);
+  return { id: found.id, deleted: true };
+};
+
+const act = name => [...document.querySelectorAll('button')].find(node => node.getAttribute('aria-label') === name);
+const plain = (scope, label) => [...scope.querySelectorAll('button')].find(node => node.textContent.trim() === label);
+const card = word => [...document.querySelectorAll('article li')].find(node => node.textContent.includes(word));
+const tall = node => { const box = node.getBoundingClientRect(); return box.height >= 44 && box.width >= 44; };
+const fits = () => document.documentElement.scrollWidth <= innerWidth && el('main').scrollWidth <= 390;
+const fields = scope => [...scope.querySelectorAll('form input')];
+
+async function flow() {
+  createRoot(el('main')).render(createElement(WaliEntry, { api }));
+  await until(() => el('input[type="file"]') && !el('input[type="file"]').disabled, 'Scanner missing');
+  await scanFromGallery();
+  await until(() => el('.clothing-rules'), 'Successful scan must open guide first');
+  check(!button('Pindai QR santri lain') && !/Pindai QR santri lain/.test(text()), 'Guide must not offer scanning another student');
+  while (button('Selanjutnya')) {
+    const step = el('[data-guide-step]')?.dataset.guideStep;
+    click('Selanjutnya');
+    await until(() => el('[data-guide-step]')?.dataset.guideStep !== step, 'Guide must change pages');
+  }
+  await finishGuide();
+  await until(() => el('form select'), 'Guide did not open item form');
+  click('Kembali ke profil');
+  await until(() => !el('form') && text().includes('4 item'), 'Profile must list all four items');
+
+  check(!button('Pindai QR santri lain') && !/Pindai QR santri lain/.test(text()), 'Profile must not offer scanning another student');
+  check(text().includes('Untuk memindai santri lain, keluar lalu masuk lagi.'), 'Profile must explain how to change student');
+
+  const edit = act('Ubah Kemeja Uji warna Putih');
+  const del = act('Hapus Kemeja Uji warna Putih');
+  check(edit && del && !edit.disabled && !del.disabled, 'Active item needs enabled Ubah and Hapus with category and colour in aria-label');
+  check(edit.textContent.trim() === 'Ubah' && del.textContent.trim() === 'Hapus', 'Visible labels must be Ubah and Hapus');
+  check(fits(), 'Profile must not overflow 390px');
+  const buttons = [...document.querySelectorAll('article li button')].filter(node => !node.closest('dialog'));
+  check(buttons.length === 6 && buttons.every(tall), 'Touch targets must be at least 44px: ' + buttons.map(node => node.getBoundingClientRect().height).join());
+  check(!card('Krem').querySelector('button'), 'Archived item must have no buttons');
+  check(card('Krem').textContent.includes('Diarsipkan'), 'Archived item stays listed');
+
+  const photo = act('Hapus Kemeja Uji warna Biru');
+  check(photo && photo.disabled && card('Biru').textContent.includes('Sudah difoto musyrifah, tidak dapat dihapus wali.'), 'Photographed item must show disabled Hapus with reason');
+  check(photo.getAttribute('aria-describedby') && document.getElementById(photo.getAttribute('aria-describedby'))?.textContent.includes('Sudah difoto'), 'Disabled Hapus must point at the reason');
+  photo.click();
+  check(!el('dialog[open]') && !calls.length, 'Disabled Hapus must do nothing');
+
+  // Ubah: nilai awal, gagal mempertahankan isian, kirim ganda sekali, sukses menampilkan nilai baru.
+  edit.click();
+  await until(() => card('Putih').querySelector('form'), 'Ubah must open inline form');
+  const row = card('Putih');
+  check(fields(row).map(node => node.value).join('|') === 'Putih|Polos|Saku kiri', 'Edit form must start from item values');
+  check(['Simpan', 'Batal'].every(label => plain(row, label) && tall(plain(row, label))), 'Simpan and Batal need 44px touch targets');
+  check(fields(row).every(node => node.getBoundingClientRect().height >= 40) && fits(), 'Edit form must fit 390px without overflow');
+  setInput(fields(row)[0], 'Merah');
+  setInput(fields(row)[1], '');
+  plain(row, 'Simpan').click();
+  await until(() => text().includes('Jaringan putus'), 'Edit error must be shown');
+  check(calls.length === 1 && fields(card('Putih')).map(node => node.value).join('|') === 'Merah||Saku kiri', 'Failed edit must keep the typed values');
+  card('Putih').querySelector('form').requestSubmit();
+  card('Putih').querySelector('form').requestSubmit();
+  await until(() => !card('Merah')?.querySelector('form') && card('Merah'), 'Edit success must close form and show new value');
+  check(calls.length === 2 && calls[1].body.warna === 'Merah' && calls[1].body.motif === '' && calls[1].body.ciri_khusus === 'Saku kiri' && calls[1].body.pakaian_id === 'a1', 'Double submit must send once with all three keys');
+  check(!text().includes('Polos') && text().includes('Saku kiri'), 'List must show reloaded values');
+  check(text().includes('Perubahan tersimpan.'), 'Edit success must be announced');
+
+  // Batal tidak mengirim apa pun.
+  act('Ubah Rok Uji warna Hitam').click();
+  await until(() => card('Hitam').querySelector('form'), 'Second form must open');
+  setInput(fields(card('Hitam'))[0], 'Ungu');
+  plain(card('Hitam'), 'Batal').click();
+  await until(() => !card('Hitam').querySelector('form'), 'Batal must close the form');
+  check(calls.length === 2 && card('Hitam'), 'Batal must not send and must keep the old value');
+
+  // Hapus: konfirmasi, Batal, lalu Ya, Hapus dengan klik ganda.
+  act('Hapus Kemeja Uji warna Merah').click();
+  await until(() => el('dialog[open]'), 'Hapus must ask for confirmation');
+  const dialog = el('dialog[open]');
+  check(dialog.matches(':modal') && dialog.textContent.includes('Kemeja Uji') && dialog.textContent.includes('Merah'), 'Confirmation must name category and colour');
+  check(plain(dialog, 'Batal') && plain(dialog, 'Ya, Hapus') && tall(plain(dialog, 'Batal')) && tall(plain(dialog, 'Ya, Hapus')), 'Confirmation needs Batal and Ya, Hapus at 44px');
+  check(calls.length === 2, 'Confirmation alone must not send');
+  plain(dialog, 'Batal').click();
+  await until(() => !el('dialog[open]'), 'Batal must close the dialog');
+  check(calls.length === 2 && card('Merah'), 'Batal in dialog must not send or remove');
+  act('Hapus Kemeja Uji warna Merah').click();
+  await until(() => el('dialog[open]'), 'Hapus must reopen');
+  const yes = plain(el('dialog[open]'), 'Ya, Hapus');
+  yes.click();
+  yes.click();
+  await until(() => !card('Merah') && text().includes('Pakaian dihapus.'), 'Deleted card must disappear');
+  check(calls.length === 3 && calls[2].path === '/api/wali/pakaian/hapus' && calls[2].body.pakaian_id === 'a1', 'Double click must send exactly one delete');
+  check(text().includes('3 item'), 'Count must drop after delete');
+
+  // Kuota turun: kategori penuh muncul lagi.
+  click('Tambah pakaian');
+  await until(() => el('form select'), 'Form must open');
+  check(el('option[value="shirt"]') && !el('option[value="shirt"]').disabled, 'Category freed by delete must be selectable again');
+  check(el('option[value="shirt"]').textContent.includes('1 tercatat'), 'Quota label must drop: ' + el('option[value="shirt"]').textContent);
+  click('Kembali ke profil');
+  await until(() => !el('form') && act('Ubah Rok Uji warna Hitam'), 'Back to profile');
+
+  // Kesalahan server saat hapus: pesan ditampilkan, kartu dan kuota tetap.
+  failDelete = true;
+  act('Hapus Rok Uji warna Hitam').click();
+  await until(() => el('dialog[open]'), 'Hapus must ask again');
+  plain(el('dialog[open]'), 'Ya, Hapus').click();
+  await until(() => el('dialog[open]')?.textContent.includes('Pakaian tidak ditemukan.'), 'Delete error must be shown in the dialog');
+  plain(el('dialog[open]'), 'Batal').click();
+  await until(() => !el('dialog[open]'), 'Dialog must close');
+  check(card('Hitam') && calls.length === 4, 'Failed delete must keep the card');
+  // Grant habis saat ubah: kembali ke pemindai.
+  expireEdit = true;
+  act('Ubah Rok Uji warna Hitam').click();
+  await until(() => card('Hitam').querySelector('form'), 'Form must open again');
+  plain(card('Hitam'), 'Simpan').click();
+  await until(() => el('input[type="file"]') && !el('input[type="file"]').disabled, 'Expired grant must return to scanner');
+  check(text().includes('Pindai ulang QR santri untuk melanjutkan.') && !text().includes('Santri Uji') && !text().includes('Hitam'), 'Scanner must clear student data and explain');
+}
+
+export { flow };
+`;
+
+const lockedEntry = prelude + `
+const lockedMessage = 'Akun ini sudah terkunci untuk satu santri. Keluar lalu masuk lagi untuk memindai santri lain.';
+let scans = 0;
+const api = async path => {
+  check(path === '/api/wali/scan', 'Only scan may be called: ' + path);
+  scans++;
+  throw new Error(lockedMessage);
+};
+
+async function flow() {
+  createRoot(el('main')).render(createElement(WaliEntry, { api }));
+  await until(() => el('input[type="file"]') && !el('input[type="file"]').disabled, 'Scanner missing');
+  await scanFromGallery();
+  await until(() => el('.wali-scanner-status')?.textContent === lockedMessage, 'Locked rejection must show the server message as is');
+  check(scans === 1 && !el('.clothing-rules') && !el('form'), 'Rejected scan must stay on scanner');
+  check(!/Error|403|undefined/.test(text()), 'No technical error text: ' + text());
+}
+
+export { flow };
+`;
+
+
+async function inChrome(entrySource) {
   const scratch = await mkdtemp(join(process.env.TMPDIR || tmpdir(), 'wali-flow-'));
   let complete;
   const result = new Promise(resolve => { complete = resolve; });
@@ -243,7 +436,7 @@ test('Wali batch saves three distinct rows, replays safely and isolates the scan
       plugins: [tailwindcss(), {
         name: 'wali-browser-fixture',
         resolveId: source => source === fixture ? fixture : null,
-        load: source => source === fixture ? entry : null,
+        load: source => source === fixture ? entrySource : null,
         configureServer(server) {
           server.middlewares.use('/__wali', (_req, res) => {
             res.setHeader('Content-Type', 'text/html');
@@ -279,4 +472,9 @@ test('Wali batch saves three distinct rows, replays safely and isolates the scan
     await Promise.allSettled([exited, vite?.close()]);
     await rm(scratch, { recursive: true, force: true });
   }
-});
+}
+
+const skip = chrome ? false : 'Set CHROME_BIN to test in Chrome';
+test('Wali batch saves three distinct rows, replays safely and isolates the scanned student', { skip }, () => inChrome(entry));
+test('Wali edits and deletes own clothing with confirmation, quota refresh and no way to scan another student', { skip }, () => inChrome(editEntry));
+test('Wali scan rejected for another student shows the server message on the scanner', { skip }, () => inChrome(lockedEntry));
