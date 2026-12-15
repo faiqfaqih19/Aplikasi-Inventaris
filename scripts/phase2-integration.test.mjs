@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
@@ -282,10 +283,112 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and all-room musyrifah gall
     assert.equal(gone.status, 404);
   });
 
+  await t.test("archive reason, stored name tag, and photo queue role access", async (t) => {
+    const [admin, coordinator, owner] = users;
+    const tag = randomUUID();
+    const cleanup = [];
+    t.after(async () => {
+      const failures = [];
+      for (const remove of cleanup.reverse()) {
+        try { await remove(); } catch (error) { failures.push(error); }
+      }
+      assert.deepEqual(failures, [], "fixture cleanup failed");
+    });
+    const remove = (route, email) => cleanup.push(async () => {
+      assert.equal((await request("DELETE", route, email)).status, 200, route);
+    });
+    const add = async (suffix) => {
+      const student = await request("POST", "/api/santri", admin, {
+        kode: `FOTO-${tag}-${suffix}`, nama: `Uji Foto ${suffix}`, kelas: "Uji", kamar_id: k01.id,
+      });
+      assert.equal(student.status, 201);
+      const santri_id = student.body.data.id;
+      remove(`/api/santri/${santri_id}`, admin);
+      const item = await request("POST", "/api/pakaian", owner, { santri_id, kategori_id: category.id });
+      assert.equal(item.status, 201);
+      const id = item.body.data.id;
+      remove(`/api/pakaian/${id}`, owner);
+      return { santri_id, id };
+    };
+    const missing = await add("A");
+    const photographed = await add("B");
+    const route = `/api/pakaian/${missing.id}`;
+    const patch = (body) => request("PATCH", route, owner, body);
+    for (const fields of [{}, { alasan_arsip: "ab" }]) {
+      const rejected = await patch({ status: "diarsipkan", ...fields });
+      assert.equal(rejected.status, 400);
+      assert.match(rejected.body.error, /Alasan pengarsipan wajib diisi/);
+    }
+    const reason = "Tidak dibawa santri";
+    const archived = await patch({ status: "diarsipkan", alasan_arsip: reason });
+    assert.equal(archived.status, 200);
+    assert.equal(archived.body.data.alasan_arsip, reason);
+    const active = await patch({ status: "aktif" });
+    assert.equal(active.status, 200);
+    assert.equal(active.body.data.alasan_arsip, null);
+    const tagged = await patch({ name_tag_terpasang: true });
+    assert.equal(tagged.status, 200);
+    assert.equal(tagged.body.data.name_tag_terpasang, true);
+    assert.equal((await patch({ name_tag_terpasang: "ya" })).status, 400);
+    const stored = await request("GET", route, owner);
+    assert.equal(stored.status, 200);
+    assert.equal(stored.body.data.name_tag_terpasang, true);
+
+    const init = await request("POST", "/api/uploads/init", owner, {
+      pakaian_id: photographed.id, mime_type: "image/webp", size_bytes: 1,
+    });
+    assert.equal(init.status, 201);
+    const photoId = init.body.data.id;
+    remove(`/api/foto/${photoId}`, owner);
+    const queue = (email) => request("GET", "/api/pakaian/antrean", email);
+    const checkQueue = async (email) => {
+      const res = await queue(email);
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body.data.find(row => row.santri_id === missing.santri_id), {
+        santri_id: missing.santri_id, belum_difoto: 1, total: 1,
+      });
+      assert.ok(!res.body.data.some(row => row.santri_id === photographed.santri_id));
+    };
+    assert.equal(init.body.data.status_upload, "pending");
+    await checkQueue(owner);
+    const put = await fetch(`${workerUrl}/api/uploads/${photoId}/file`, {
+      method: "PUT",
+      headers: { "Content-Type": "image/webp", Authorization: `Bearer ${tokens.get(owner)}` },
+      body: new Uint8Array([0]),
+    });
+    assert.equal(put.status, 200);
+    const ready = await request("POST", `/api/uploads/${photoId}/complete`, owner, {});
+    assert.equal(ready.status, 200);
+    assert.equal(ready.body.data.status_upload, "ready");
+    await checkQueue(owner);
+    await checkQueue(coordinator);
+
+    const wali = `wali-foto-${tag}@inventaris.test`;
+    const password = randomUUID();
+    const options = { auth: { persistSession: false, autoRefreshToken: false } };
+    const service = createClient(supabaseUrl, env.SUPABASE_SECRET_KEY, options);
+    const account = await service.auth.admin.createUser({
+      email: wali, password, email_confirm: true, app_metadata: { inventory_profile: { role: "wali", nama: "Uji Foto" } },
+    });
+    assert.ifError(account.error);
+    cleanup.push(async () => {
+      tokens.delete(wali);
+      assert.ifError((await service.auth.admin.deleteUser(account.data.user.id)).error);
+    });
+    const auth = await createClient(supabaseUrl, anonKey, options).auth.signInWithPassword({ email: wali, password });
+    assert.ifError(auth.error);
+    tokens.set(wali, auth.data.session.access_token);
+    const session = await request("GET", "/api/session", wali);
+    assert.equal(session.status, 200);
+    assert.equal(session.body.data.role, "wali");
+    assert.equal((await queue(wali)).status, 403);
+  });
+
   await t.test("musyrifah01 can edit and archive clothing item", async () => {
     const edited = await request("PATCH", `/api/pakaian/${createdClothingId}`, "musyrifah01@inventaris.test", {
       warna: "Biru Tua",
       status: "diarsipkan",
+      alasan_arsip: "Tidak dibawa santri",
     });
     assert.equal(edited.status, 200);
     assert.equal(edited.body.data.warna, "Biru Tua");
@@ -307,13 +410,13 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and all-room musyrifah gall
     });
     assert.equal(second.status, 409);
 
-    await request("PATCH", `/api/pakaian/${first.body.data.id}`, "musyrifah01@inventaris.test", { status: "diarsipkan" });
+    await request("PATCH", `/api/pakaian/${first.body.data.id}`, "musyrifah01@inventaris.test", { status: "diarsipkan", alasan_arsip: "Tidak dibawa santri" });
     const third = await request("POST", "/api/pakaian", "musyrifah01@inventaris.test", {
       santri_id: santriK01.id, kategori_id: katId, warna: "Hijau", motif: "", ciri_khusus: "",
     });
     assert.equal(third.status, 201, "setelah diarsipkan slot harus kembali kosong");
     // Bersihkan slot agar tes lain di kategori yang sama tidak terkena batas.
-    await request("PATCH", `/api/pakaian/${third.body.data.id}`, "musyrifah01@inventaris.test", { status: "diarsipkan" });
+    await request("PATCH", `/api/pakaian/${third.body.data.id}`, "musyrifah01@inventaris.test", { status: "diarsipkan", alasan_arsip: "Tidak dibawa santri" });
   });
 
   await t.test("koordinator cannot delete clothing item, but any musyrifah can", async () => {
@@ -366,6 +469,245 @@ test("Phase 2 pakaian CRUD, R2 private photo upload, and all-room musyrifah gall
       headers: { Authorization: `Bearer ${tokens.get("musyrifah01@inventaris.test")}` },
     });
     assert.equal(file.status, 404);
+  });
+
+  await t.test("photo flow regressions", async (t) => {
+    const [admin, , owner] = users;
+    const psql = (sql) => {
+      const result = spawnSync("docker", [
+        "exec", "-i", "supabase-APlikasi-INventaris-database-cbba2b84b521",
+        "psql", "-U", "postgres", "-d", "postgres", "-qAt", "-v", "ON_ERROR_STOP=1",
+      ], { input: `\\set VERBOSITY verbose\n${sql}\n`, encoding: "utf8" });
+      assert.ifError(result.error);
+      return result;
+    };
+    const db = (sql) => {
+      const result = psql(sql);
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.trim();
+    };
+    const uuid = (value) => {
+      assert.match(value, /^[0-9a-f-]{36}$/i);
+      return `'${value}'`;
+    };
+    const fixture = async (t) => {
+      const cleanup = [];
+      t.after(async () => {
+        const failures = [];
+        for (const remove of cleanup.reverse()) {
+          try { await remove(); } catch (error) { failures.push(error); }
+        }
+        assert.deepEqual(failures, [], "fixture cleanup failed");
+      });
+      const remove = (route, email, expected = [200]) => async () => {
+        const res = await request("DELETE", route, email);
+        assert.ok(expected.includes(res.status), `${route}: HTTP ${res.status} ${res.body.error ?? ""}`);
+      };
+      const student = await request("POST", "/api/santri", admin, {
+        kode: `FOTO-REG-${randomUUID()}`, nama: "Uji Regresi Foto", kelas: "Uji", kamar_id: k01.id,
+      });
+      assert.equal(student.status, 201, student.body.error);
+      const santri_id = student.body.data.id;
+      const santri = uuid(santri_id);
+      cleanup.push(remove(`/api/santri/${santri_id}`, admin));
+      cleanup.push(() => assert.equal(
+        db(`select count(*) from public.pakaian where santri_id=${santri} and status='aktif';`),
+        "0", `pakaian aktif tersisa untuk ${santri_id}`,
+      ));
+      cleanup.push(() => db(`update public.santri set status_pendataan='belum_dimulai' where id=${santri};`));
+      const item = await request("POST", "/api/pakaian", owner, { santri_id, kategori_id: category.id });
+      assert.equal(item.status, 201, item.body.error);
+      const id = item.body.data.id;
+      const route = `/api/pakaian/${id}`;
+      cleanup.push(remove(route, owner));
+      const patch = (body) => request("PATCH", route, owner, body);
+      const init = async (size_bytes = 1, mime_type = "image/webp") => {
+        const res = await request("POST", "/api/uploads/init", owner, { pakaian_id: id, size_bytes, mime_type });
+        assert.equal(res.status, 201, res.body.error);
+        const photoId = res.body.data.id;
+        cleanup.push(remove(`/api/foto/${photoId}`, owner, [200, 404]));
+        assert.equal(res.body.data.status_upload, "pending");
+        return photoId;
+      };
+      return { id, santri_id, patch, init };
+    };
+    const agePending = (photoId) => db(`update public.foto_pakaian
+      set created_at=now() - interval '30 minutes' where id=${uuid(photoId)};`);
+    const failPhoto = (photoId) => db(`update public.foto_pakaian
+      set status_upload='failed' where id=${uuid(photoId)};`);
+
+    await t.test("legacy archives remain editable but new archive requests require a valid reason", async (t) => {
+      const { id, patch } = await fixture(t);
+      const archive = `update public.pakaian set status='diarsipkan', alasan_arsip=null where id=${uuid(id)};`;
+      const rejected = psql(archive);
+      assert.notEqual(rejected.status, 0);
+      assert.match(rejected.stderr, /ERROR:\s+23514:/);
+
+      try {
+        // Transaction rolls back the trigger change if seeding fails.
+        db(`begin;
+          alter table public.pakaian disable trigger pakaian_require_archive_reason;
+          ${archive}
+          alter table public.pakaian enable trigger pakaian_require_archive_reason;
+          commit;`);
+      } finally {
+        assert.equal(db(`select tgenabled from pg_trigger where tgrelid='public.pakaian'::regclass
+          and tgname='pakaian_require_archive_reason';`), "O");
+      }
+      const edited = await patch({ warna: "Biru Tua" });
+      assert.equal(edited.status, 200, edited.body.error);
+      assert.equal(edited.body.data.warna, "Biru Tua");
+      assert.equal(edited.body.data.status, "diarsipkan");
+      assert.equal(edited.body.data.alasan_arsip, null);
+      const repeated = await patch({ status: "diarsipkan" });
+      assert.equal(repeated.status, 400, repeated.body.error);
+      assert.match(repeated.body.error, /Alasan pengarsipan wajib diisi/);
+      const active = await patch({ status: "aktif" });
+      assert.equal(active.status, 200, active.body.error);
+      assert.equal(active.body.data.status, "aktif");
+      assert.equal(active.body.data.alasan_arsip, null);
+      const tooLong = await patch({ status: "diarsipkan", alasan_arsip: "x".repeat(201) });
+      assert.equal(tooLong.status, 400, tooLong.body.error);
+      assert.match(tooLong.body.error, /Alasan pengarsipan.*200/);
+    });
+
+    await t.test("queue counts stale pending and failed photos as missing, but not fresh pending", async (t) => {
+      const { santri_id, init } = await fixture(t);
+      const queueEntry = async () => {
+        const queue = await request("GET", "/api/pakaian/antrean", owner);
+        assert.equal(queue.status, 200, queue.body.error);
+        return queue.body.data.find((row) => row.santri_id === santri_id);
+      };
+      const missing = { santri_id, belum_difoto: 1, total: 1 };
+      const stale = await init();
+      agePending(stale);
+      assert.deepEqual(await queueEntry(), missing);
+      const fresh = await init();
+      assert.equal(await queueEntry(), undefined);
+      failPhoto(fresh);
+      assert.deepEqual(await queueEntry(), missing);
+    });
+
+    await t.test("complete removes old attempts and their jobs, preserves parallel upload, and unblocks submit", async (t) => {
+      const { id, santri_id, init } = await fixture(t);
+      const failed = await init();
+      failPhoto(failed);
+      const stale = await init();
+      agePending(stale);
+      const old = `${uuid(failed)}, ${uuid(stale)}`;
+      db(`insert into public.sync_jobs (foto_id, state) values (${uuid(failed)}, 'failed'), (${uuid(stale)}, 'failed');`);
+      const parallel = await init();
+      db(`update public.foto_pakaian set created_at=now() - interval '1 minute' where id=${uuid(parallel)};`);
+
+      const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQMgkDAAD4AJ3MaiF4AAAAAElFTkSuQmCC", "base64");
+      const newId = await init(png.byteLength, "image/png");
+      const put = await fetch(`${workerUrl}/api/uploads/${newId}/file`, {
+        method: "PUT",
+        headers: { "Content-Type": "image/png", Authorization: `Bearer ${tokens.get(owner)}` },
+        body: png,
+      });
+      assert.equal(put.status, 200, await put.text());
+      const complete = await request("POST", `/api/uploads/${newId}/complete`, owner, {});
+      assert.equal(complete.status, 200, complete.body.error);
+      assert.equal(complete.body.data.status_upload, "ready");
+      assert.equal(db(`select count(*) from public.foto_pakaian where id in (${old});`), "0");
+      assert.equal(db(`select count(*) from public.sync_jobs where foto_id in (${old});`), "0");
+      assert.equal(db(`select status_upload from public.foto_pakaian where pakaian_id=${uuid(id)} and id=${uuid(newId)};`), "ready");
+      assert.equal(db(`select status_upload from public.foto_pakaian where pakaian_id=${uuid(id)} and id=${uuid(parallel)};`), "pending");
+
+      // A live parallel attempt still blocks submit until removed or completed.
+      const canceled = await request("DELETE", `/api/foto/${parallel}`, owner);
+      assert.equal(canceled.status, 200, canceled.body.error);
+      const submitted = await request("POST", `/api/santri/${santri_id}/submit`, owner, {});
+      assert.equal(submitted.status, 200, submitted.body.error);
+    });
+
+    const pendingOrFailed = "Masih ada foto pakaian aktif yang berstatus pending atau gagal.";
+    const seedReady = (photoId) => db(`update public.foto_pakaian
+      set status_upload='ready' where id=${uuid(photoId)};`);
+
+    await t.test("submit ignores stale pending photos but rejects fresh pending and failed photos", async (t) => {
+      const { santri_id, init } = await fixture(t);
+      seedReady(await init());
+      const attempt = await init();
+      const submit = () => request("POST", `/api/santri/${santri_id}/submit`, owner, {});
+
+      const fresh = await submit();
+      assert.equal(fresh.status, 400, "fresh pending must block submit");
+      assert.equal(fresh.body.error, pendingOrFailed);
+      agePending(attempt);
+      failPhoto(attempt);
+      const failed = await submit();
+      assert.equal(failed.status, 400, "even an old failed photo must block submit");
+      assert.equal(failed.body.error, pendingOrFailed);
+
+      db(`update public.foto_pakaian set status_upload='pending' where id=${uuid(attempt)};`);
+      const stale = await submit();
+      assert.equal(stale.status, 200, stale.body.error);
+      assert.equal(stale.body.data.status_pendataan, "menunggu_verifikasi");
+    });
+
+    await t.test("admin approval ignores stale pending photos but rejects fresh pending and failed photos", async (t) => {
+      const { santri_id, init } = await fixture(t);
+      seedReady(await init());
+      const attempt = await init();
+      agePending(attempt);
+      const submitted = await request("POST", `/api/santri/${santri_id}/submit`, owner, {});
+      assert.equal(submitted.status, 200, submitted.body.error);
+      const verify = () => request("POST", `/api/santri/${santri_id}/verify`, admin, { status: "disetujui" });
+
+      db(`update public.foto_pakaian set created_at=now() where id=${uuid(attempt)};`);
+      const fresh = await verify();
+      assert.equal(fresh.status, 400, "fresh pending must block approval");
+      assert.equal(fresh.body.error, pendingOrFailed);
+      agePending(attempt);
+      failPhoto(attempt);
+      const failed = await verify();
+      assert.equal(failed.status, 400, "even an old failed photo must block approval");
+      assert.equal(failed.body.error, pendingOrFailed);
+
+      db(`update public.foto_pakaian set status_upload='pending' where id=${uuid(attempt)};`);
+      const approved = await verify();
+      assert.equal(approved.status, 200, approved.body.error);
+      assert.equal(approved.body.data.santri.status_pendataan, "terverifikasi");
+    });
+
+    await t.test("complete removes stale pending with a sync job but preserves old ready photo and fresh pending", async (t) => {
+      const { init } = await fixture(t);
+      const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQMgkDAAD4AJ3MaiF4AAAAAElFTkSuQmCC", "base64");
+      const headers = { Authorization: `Bearer ${tokens.get(owner)}` };
+      const upload = async () => {
+        const photoId = await init(png.byteLength, "image/png");
+        const put = await fetch(`${workerUrl}/api/uploads/${photoId}/file`, {
+          method: "PUT",
+          headers: { ...headers, "Content-Type": "image/png" },
+          body: png,
+        });
+        assert.equal(put.status, 200, await put.text());
+        const complete = await request("POST", `/api/uploads/${photoId}/complete`, owner, {});
+        assert.equal(complete.status, 200, complete.body.error);
+        assert.equal(complete.body.data.status_upload, "ready");
+        return photoId;
+      };
+      const oldReady = await upload();
+      agePending(oldReady);
+      const stale = await init();
+      agePending(stale);
+      db(`insert into public.sync_jobs (foto_id, state) values (${uuid(stale)}, 'failed');`);
+      const fresh = await init();
+      db(`update public.foto_pakaian set created_at=now() - interval '1 minute' where id=${uuid(fresh)};`);
+      const completed = await upload();
+
+      const status = (photoId) => db(`select status_upload from public.foto_pakaian where id=${uuid(photoId)};`);
+      assert.equal(status(stale), "", "stale pending row must be deleted");
+      assert.equal(db(`select count(*) from public.sync_jobs where foto_id=${uuid(stale)};`), "0");
+      assert.equal(status(fresh), "pending");
+      assert.equal(status(completed), "ready");
+      assert.equal(status(oldReady), "ready", "old ready row must survive cleanup");
+      const oldFile = await fetch(`${workerUrl}/api/foto/${oldReady}/file`, { headers });
+      assert.equal(oldFile.status, 200, "old ready R2 object must survive cleanup");
+      assert.deepEqual(Buffer.from(await oldFile.arrayBuffer()), png);
+    });
   });
 });
 

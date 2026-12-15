@@ -3,7 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { formatCategoryLimit } from "../lib/category-limit";
 import { ClothingRules } from "./ClothingRules";
 import { countActiveClothing, creationCategories } from "./clothing-capacity";
-import { QrCode } from "lucide-react";
+import { Camera, QrCode } from "lucide-react";
+import { CardPhotoCapture } from "./CardPhotoCapture";
 import { compressPhotoToWebp, formatBytes, type CompressedPhoto } from "../lib/image";
 import { VerificationPanel } from "./PhaseThreeViews";
 import { WaliQrAdmin } from "./WaliQrAdmin";
@@ -30,6 +31,8 @@ export type ClothingItem = {
   motif: string | null;
   ciri_khusus: string | null;
   status: "aktif" | "diarsipkan";
+  name_tag_terpasang?: boolean;
+  alasan_arsip?: string | null;
   created_at: string;
   updated_at: string;
   foto_pakaian: PhotoItem[];
@@ -50,6 +53,15 @@ type CategorySummary = {
   aktif: boolean;
   batas_jumlah?: number | null;
 };
+
+// Pakaian aktif tanpa foto (foto gagal tidak dihitung sebagai foto).
+// Pending yang sudah lama dianggap unggahan terputus (selaras dengan worker, 10 menit).
+export function needsPhoto(item: ClothingItem, now = Date.now()): boolean {
+  return item.status === "aktif" && !(item.foto_pakaian ?? []).some((foto) =>
+    foto.status_upload === "ready" ||
+    (foto.status_upload === "pending" && now - Date.parse(foto.created_at) < 10 * 60 * 1000),
+  );
+}
 
 const statusLabel: Record<string, string> = {
   belum_dimulai: "Belum dimulai",
@@ -167,6 +179,11 @@ export function StudentGallery({
   const [compressed, setCompressed] = useState<CompressedPhoto | null>(null);
   const [compressing, setCompressing] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [captureId, setCaptureId] = useState<string | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<ClothingItem | null>(null);
+  const [archiveReason, setArchiveReason] = useState("");
+  const [archiving, setArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState("");
   const modalRef = useRef<HTMLElement>(null);
   const categoryRef = useRef<HTMLSelectElement>(null);
   const modalOpen = modal?.studentId === student.id;
@@ -352,7 +369,8 @@ export function StudentGallery({
             warna: warna || null,
             motif: motif || null,
             ciri_khusus: ciriKhusus || null,
-            status,
+            // Status hanya dikirim bila berubah: kartu arsip lama tetap bisa disimpan tanpa alasan baru.
+            ...(status !== editingItem.status ? { status } : {}),
           }),
         });
       } else {
@@ -387,19 +405,81 @@ export function StudentGallery({
   };
 
   const toggleArchive = async (item: ClothingItem) => {
+    if (item.status === "aktif") {
+      setArchiveReason("");
+      setArchiveError("");
+      setArchiveTarget(item);
+      return;
+    }
     setError("");
     setNotice("");
     try {
-      const nextStatus = item.status === "aktif" ? "diarsipkan" : "aktif";
       await api(`/api/pakaian/${item.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ status: nextStatus }),
+        body: JSON.stringify({ status: "aktif" }),
       });
-      setNotice(nextStatus === "diarsipkan" ? "Pakaian diarsipkan." : "Pakaian diaktifkan kembali.");
-      await loadItems();
+      setNotice("Pakaian diaktifkan kembali.");
+      await Promise.all([loadItems(), onStudentUpdated()]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Status pakaian gagal diubah.");
     }
+  };
+
+  const confirmArchive = async () => {
+    if (!archiveTarget || archiving) return;
+    const reason = archiveReason.trim();
+    if (reason.length < 3) {
+      setArchiveError("Tulis alasan pengarsipan, minimal 3 karakter.");
+      return;
+    }
+    setArchiving(true);
+    setArchiveError("");
+    try {
+      await api(`/api/pakaian/${archiveTarget.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "diarsipkan", alasan_arsip: reason }),
+      });
+      setArchiveTarget(null);
+      setNotice("Pakaian diarsipkan. Alasan tercatat di audit.");
+      await Promise.all([loadItems(), onStudentUpdated()]);
+    } catch (e) {
+      setArchiveError(e instanceof Error ? e.message : "Pakaian gagal diarsipkan.");
+    } finally {
+      setArchiving(false);
+    }
+  };
+
+  const pendingPhotos = useMemo(() => items.filter((item) => needsPhoto(item)), [items]);
+  // Dialog tetap terbuka selama kartunya aktif, walau unggahan sudah pending/ready di daftar.
+  const captureItem = captureId ? items.find((item) => item.id === captureId && item.status === "aktif") ?? null : null;
+  const captureIndex = captureItem ? Math.max(0, pendingPhotos.findIndex((item) => item.id === captureItem.id)) : 0;
+  const captureRef = useRef<string | null>(null);
+  captureRef.current = captureId;
+
+  const afterCardPhoto = async (savedId: string, warning?: string) => {
+    // Refresh ini membatalkan polling/muat ulang yang masih berjalan agar tidak menimpa hasilnya.
+    const request = ++listRequest.current;
+    let fresh: ClothingItem[] = items;
+    let refreshed = false;
+    try {
+      const data = await api<ClothingItem[]>(`/api/pakaian?santri_id=${encodeURIComponent(student.id)}`);
+      if (request === listRequest.current) { fresh = data; refreshed = true; setInventory({ studentId: student.id, items: data }); }
+    } catch {
+      if (request === listRequest.current) setError("Foto tersimpan, tetapi daftar pakaian belum dapat dimuat ulang.");
+    } finally {
+      // Refresh ini membatalkan loadItems yang masih berjalan, jadi hanya kita yang bisa mematikan "memuat".
+      if (request === listRequest.current) setLoading(false);
+    }
+    const next = fresh.find((item) => item.id !== savedId && needsPhoto(item));
+    // Jangan menimpa pilihan pengguna bila dialog sudah berganti atau ditutup selama refresh.
+    if (captureRef.current === savedId) setCaptureId(refreshed ? next?.id ?? null : null);
+    setNotice(
+      warning ??
+        (next
+          ? "Foto tersimpan. Lanjut ke pakaian berikutnya."
+          : "Semua pakaian aktif sudah difoto. Santri ini siap diajukan untuk verifikasi."),
+    );
+    void onStudentUpdated();
   };
 
   const deleteItem = async (item: ClothingItem) => {
@@ -509,7 +589,20 @@ export function StudentGallery({
 
       {canIssueWaliQr && <WaliQrAdmin api={api} student={student} roomName={roomName} />}
 
+      {canRecord && !loading && pendingPhotos.length > 0 && (
+        <section className="panel photo-queue-banner" aria-label="Pakaian belum difoto">
+          <div className="min-w-0">
+            <h3>{pendingPhotos.length} pakaian belum difoto</h3>
+            <p className="text-[12px]">Ketuk <strong>Foto</strong> pada kartu, atau mulai dari pakaian pertama. Aplikasi akan lanjut ke pakaian berikutnya otomatis.</p>
+          </div>
+          <button type="button" className="button primary min-h-[44px] min-w-[44px] inline-flex items-center gap-2" onClick={() => setCaptureId(pendingPhotos[0].id)}>
+            <Camera size={16} aria-hidden="true" /> <span>Mulai foto</span>
+          </button>
+        </section>
+      )}
+
       <VerificationPanel
+        unphotographed={currentInventory && !loading && !error ? pendingPhotos.length : null}
         studentId={student.id}
         statusPendataan={student.status_pendataan}
         canRecord={canRecord}
@@ -610,6 +703,12 @@ export function StudentGallery({
                       <strong>{item.motif || "—"}</strong>
                     </div>
                   </div>
+                  {item.status === "diarsipkan" && item.alasan_arsip && (
+                    <p className="clothing-note break-words [&>small]:text-[12px]"><small>Alasan arsip:</small> {item.alasan_arsip}</p>
+                  )}
+                  {item.name_tag_terpasang && (
+                    <p className="clothing-note break-words [&_small]:text-[12px]"><small><i lang="en">Name tag</i>:</small> terpasang</p>
+                  )}
                   {item.ciri_khusus && (
                     <p className="clothing-note break-words [&>small]:text-[12px]">
                       <small>Ciri khusus:</small> {item.ciri_khusus}
@@ -629,6 +728,11 @@ export function StudentGallery({
                     </span>
                     {canRecord && (
                       <div className="clothing-actions flex-wrap max-md:w-full max-md:[&>button]:grow">
+                        {needsPhoto(item) && (
+                          <button type="button" className="button primary min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5" onClick={() => setCaptureId(item.id)}>
+                            <Camera size={15} aria-hidden="true" /> <span>Foto</span>
+                          </button>
+                        )}
                         {canRecord && (
                           <>
                             <button
@@ -672,6 +776,60 @@ export function StudentGallery({
               </article>
             );
           })}
+        </div>
+      )}
+
+      {captureItem && (
+        <CardPhotoCapture
+          key={captureItem.id}
+          student={student}
+          target={{
+            id: captureItem.id,
+            kategori: categoryName(captureItem.kategori_id),
+            warna: captureItem.warna || captureItem.warna_ai || null,
+            motif: captureItem.motif,
+            ciri_khusus: captureItem.ciri_khusus,
+            name_tag_terpasang: Boolean(captureItem.name_tag_terpasang),
+          }}
+          position={{ index: captureIndex + 1, total: Math.max(pendingPhotos.length, captureIndex + 1) }}
+          token={token}
+          api={api}
+          onSaved={afterCardPhoto}
+          onClose={() => setCaptureId(null)}
+        />
+      )}
+
+      {archiveTarget && (
+        <div className="modal-backdrop" role="presentation" onClick={() => { if (!archiving) setArchiveTarget(null); }}>
+          <section className="modal" role="dialog" aria-modal="true" aria-label="Arsipkan pakaian" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head gap-3 break-words">
+              <div className="min-w-0">
+                <h2>Arsipkan {categoryName(archiveTarget.kategori_id)}</h2>
+                <p>Pakaian tidak dibawa santri atau tidak dipakai lagi. Alasan wajib diisi dan tercatat di audit.</p>
+              </div>
+            </div>
+            <div className="modal-body">
+              {archiveError && <div className="alert error" role="alert">{archiveError}</div>}
+              <label>
+                Alasan pengarsipan
+                <textarea
+                  className="modal-textarea min-h-[44px]"
+                  rows={3}
+                  maxLength={200}
+                  autoFocus
+                  value={archiveReason}
+                  placeholder="Contoh: Tidak dibawa santri saat pendataan"
+                  onChange={(e) => setArchiveReason(e.target.value)}
+                />
+              </label>
+            </div>
+            <div className="modal-actions flex-wrap [&_button]:min-h-[44px]">
+              <button type="button" className="button secondary min-h-[44px] min-w-[44px]" disabled={archiving} onClick={() => setArchiveTarget(null)}>Batal</button>
+              <button type="button" className="button danger min-h-[44px] min-w-[44px]" disabled={archiving} onClick={() => void confirmArchive()}>
+                {archiving ? "Mengarsipkan…" : "Arsipkan"}
+              </button>
+            </div>
+          </section>
         </div>
       )}
 

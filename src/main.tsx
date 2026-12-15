@@ -99,6 +99,7 @@ function App() {
   const activeView = useRef(view);
   const sessionRef = useRef<Session | null>(null);
   const menuRestored = useRef(false);
+  const [photoQueue, setPhotoQueue] = useState<ReadonlyMap<string, number> | null>(null);
   const resetMenuOnLogin = useRef(false);
   const returningHome = useRef(false);
   const [waliEntryKey, setWaliEntryKey] = useState(0);
@@ -169,6 +170,7 @@ function App() {
     setProfile(null);
     setRooms([]);
     setStudents([]);
+    setPhotoQueue(null);
     setCategories([]);
     setStaff([]);
     setDeletingStaff(false);
@@ -271,13 +273,16 @@ function App() {
       }
       setProfile(me);
       if (me.role === "wali") return;
-      const [r, s, c, d] = await Promise.all([
+      const [r, s, c, d, queue] = await Promise.all([
         api<Room[]>("/api/kamar"),
         api<Student[]>("/api/santri"),
         api<Category[]>("/api/kategori"),
         api<DashboardStats>("/api/dashboard"),
+        // Antrean foto hanya pelengkap daftar: kegagalannya tidak boleh menahan data utama.
+        api<Array<{ santri_id: string; belum_difoto: number }>>("/api/pakaian/antrean").catch(() => null),
       ]);
       if (generation.current !== requestGeneration) return;
+      setPhotoQueue(queue ? new Map(queue.map((row) => [row.santri_id, row.belum_difoto])) : null);
       setRooms(r);
       setStudents(s);
       setCategories(c);
@@ -526,13 +531,24 @@ function App() {
         (s) =>
           (!filterRoom || s.kamar_id === filterRoom) &&
           (!filterClass || s.kelas === filterClass) &&
-          (!filterStatus || s.status_pendataan === (filterStatus === "belum_difoto" ? "belum_dimulai" : filterStatus)) &&
+          (!filterStatus || (filterStatus === "belum_difoto" ? (photoQueue?.get(s.id) ?? 0) > 0 : s.status_pendataan === filterStatus)) &&
           [s.nama, s.kode, s.kelas, roomName(s.kamar_id)].some((v) =>
             v.toLowerCase().includes(query.toLowerCase()),
           ),
       ),
-    [students, filterRoom, filterClass, filterStatus, query, rooms],
+    [students, filterRoom, filterClass, filterStatus, query, rooms, photoQueue],
   );
+  const queueByRoom = useMemo(() => {
+    const byRoom = new Map<string, { santri: number; pakaian: number }>();
+    if (filterStatus !== "belum_difoto") return byRoom;
+    for (const s of filteredStudents) {
+      const entry = byRoom.get(s.kamar_id) ?? { santri: 0, pakaian: 0 };
+      entry.santri += 1;
+      entry.pakaian += photoQueue?.get(s.id) ?? 0;
+      byRoom.set(s.kamar_id, entry);
+    }
+    return byRoom;
+  }, [filteredStudents, filterStatus, photoQueue]);
   const classOptions = useMemo(
     () => [...new Set(students.map((s) => s.kelas).filter(Boolean))].sort((a, b) => a.localeCompare(b, "id", { numeric: true })),
     [students],
@@ -748,8 +764,13 @@ function App() {
     </>
   );
   const studentStatus = (s: Student) => (
-    <span className={`status status-${s.status_pendataan}`}>
-      {statusLabel[s.status_pendataan] || s.status_pendataan}
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span className={`status status-${s.status_pendataan}`}>
+        {statusLabel[s.status_pendataan] || s.status_pendataan}
+      </span>
+      {(photoQueue?.get(s.id) ?? 0) > 0 && (
+        <span className="status status-diproses">{photoQueue?.get(s.id)} belum difoto</span>
+      )}
     </span>
   );
   const staffStatus = (u: Staff) => (
@@ -1051,6 +1072,26 @@ function App() {
                   />
                 ) : (
                   <>
+                    {filterStatus === "belum_difoto" && (
+                      <section className="panel photo-queue-rooms" aria-label="Antrean belum difoto per kamar">
+                        <h3>Antrean belum difoto</h3>
+                        {photoQueue === null ? (
+                          <p className="text-[12px]">Antrean foto belum dapat dimuat. Muat ulang halaman.</p>
+                        ) : queueByRoom.size === 0 ? (
+                          <p className="text-[12px]">Semua pakaian pada filter ini sudah difoto.</p>
+                        ) : (
+                          <ul className="flex flex-wrap gap-2 text-[12px]">
+                            {[...queueByRoom].map(([roomId, c]) => (
+                              <li key={roomId}>
+                                <button type="button" className="button secondary min-h-[44px]" onClick={() => setFilterRoom(filterRoom === roomId ? "" : roomId)}>
+                                  <strong>{roomName(roomId)}</strong> · {c.santri} santri · {c.pakaian} pakaian
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </section>
+                    )}
                     <ul className={mobileListClass} aria-label="Daftar santri">
                       {visibleStudents.map((s) => (
                         <li key={s.id} className={mobileCardClass}>

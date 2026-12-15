@@ -93,7 +93,7 @@ test("Phase 4 UAT security, server upload validation, CSV export, and post-verif
       warna: "Hitam",
     });
     assert.equal(createRes.status, 201);
-    const archiveCreated = await request("PATCH", `/api/pakaian/${createRes.body.data.id}`, "musyrifah01@inventaris.test", { status: "diarsipkan" });
+    const archiveCreated = await request("PATCH", `/api/pakaian/${createRes.body.data.id}`, "musyrifah01@inventaris.test", { status: "diarsipkan", alasan_arsip: "Tidak dibawa santri" });
     assert.equal(archiveCreated.status, 200);
 
     // tanpa token tetap 401
@@ -153,6 +153,7 @@ test("Phase 4 UAT security, server upload validation, CSV export, and post-verif
     // Arsipkan item uji agar tidak memblokir verifikasi santriK01 pada skenario berikutnya
     const archiveRes = await request("PATCH", `/api/pakaian/${clothingId}`, "musyrifah01@inventaris.test", {
       status: "diarsipkan",
+      alasan_arsip: "Tidak dibawa santri",
     });
     assert.equal(archiveRes.status, 200);
   });

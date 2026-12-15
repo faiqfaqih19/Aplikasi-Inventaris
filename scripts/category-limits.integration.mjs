@@ -78,7 +78,7 @@ test('staff and wali share one footwear slot; uniforms stay uncapped', async () 
     const shirt = await addStaff(uniform, 201);
     await addWali(uniform, 201);
     await addWali(uniform, 201);
-    await edit(first.id, { status: 'diarsipkan' }, 200);
+    await edit(first.id, { status: 'diarsipkan', alasan_arsip: 'Tidak dibawa santri' }, 200);
     const waliFootwear = await addWali(footwear, 201);
     await addWali(footwear, 409);
     await addStaff(footwear, 409);
@@ -95,7 +95,7 @@ test('staff and wali share one footwear slot; uniforms stay uncapped', async () 
     assert.ifError(error);
     await call(staff, '/api/clothing-match/commit', 409, 'POST', { staging_id: staging.staging_id, mode: 'create', kategori_id: footwear.id });
 
-    await edit(waliFootwear.id, { status: 'diarsipkan' }, 200);
+    await edit(waliFootwear.id, { status: 'diarsipkan', alasan_arsip: 'Tidak dibawa santri' }, 200);
     const race = await Promise.all([addStaff(footwear, [201, 409]), addWali(footwear, [201, 409])]);
     assert.deepEqual(race.sort(), [201, 409]);
   } finally {

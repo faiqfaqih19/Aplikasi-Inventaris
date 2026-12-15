@@ -943,7 +943,10 @@ export function VerificationPanel({
   canVerify,
   api,
   onUpdated,
+  unphotographed = 0,
 }: {
+  /** null = daftar pakaian belum dimuat, pengajuan ditahan. undefined = tidak relevan. */
+  unphotographed?: number | null;
   studentId: string;
   statusPendataan: string;
   canRecord: boolean;
@@ -986,8 +989,13 @@ export function VerificationPanel({
   const canSubmitForVerification =
     canRecord &&
     (statusPendataan === "diproses" || statusPendataan === "perlu_perbaikan");
+  const photoStateUnknown = unphotographed === null;
 
   const handleSubmitVerification = async () => {
+    if (
+      unphotographed !== null && unphotographed > 0 &&
+      !window.confirm(`Masih ada ${unphotographed} pakaian aktif yang belum difoto. Tetap ajukan verifikasi?`)
+    ) return;
     setSubmitting(true);
     setError("");
     setNotice("");
@@ -1053,7 +1061,8 @@ export function VerificationPanel({
             <button
               type="button"
               className="button primary min-h-[44px] min-w-[44px]"
-              disabled={submitting}
+              disabled={submitting || photoStateUnknown}
+              title={photoStateUnknown ? "Menunggu daftar pakaian dimuat" : undefined}
               onClick={() => void handleSubmitVerification()}
             >
               {submitting ? "Mengajukan…" : "Ajukan Verifikasi"}

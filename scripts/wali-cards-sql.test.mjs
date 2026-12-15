@@ -29,12 +29,12 @@ insert into public.kategori_pakaian(id, nama, aktif) values
   ('00000000-0000-4000-8000-0000000000d1', 'ZZ Koko', true),
   ('00000000-0000-4000-8000-0000000000d2', 'ZZ Sarung', true),
   ('00000000-0000-4000-8000-0000000000d3', 'ZZ Lama', false);
-insert into public.pakaian(santri_id, kategori_id, warna, motif, ciri_khusus, status, sumber, created_by) values
-  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000d1', 'ALFA-putih', 'ALFA-polos', 'ALFA-nama kerah', 'aktif', 'wali', '00000000-0000-4000-8000-0000000000a1'),
-  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000d1', 'ALFA-krem', null, null, 'diarsipkan', 'petugas', null),
-  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000d2', 'ALFA-biru', 'ALFA-kotak', null, 'aktif', 'petugas', null),
-  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000d3', 'ALFA-lama', null, null, 'diarsipkan', 'petugas', null),
-  ('00000000-0000-4000-8000-0000000000b2', '00000000-0000-4000-8000-0000000000d1', 'BETA-hitam', 'BETA-garis', 'BETA-sobek', 'aktif', 'petugas', null);
+insert into public.pakaian(santri_id, kategori_id, warna, motif, ciri_khusus, status, sumber, created_by, alasan_arsip) values
+  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000d1', 'ALFA-putih', 'ALFA-polos', 'ALFA-nama kerah', 'aktif', 'wali', '00000000-0000-4000-8000-0000000000a1', null),
+  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000d1', 'ALFA-krem', null, null, 'diarsipkan', 'petugas', null, 'Tidak dibawa santri'),
+  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000d2', 'ALFA-biru', 'ALFA-kotak', null, 'aktif', 'petugas', null, null),
+  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000d3', 'ALFA-lama', null, null, 'diarsipkan', 'petugas', null, 'Tidak dibawa santri'),
+  ('00000000-0000-4000-8000-0000000000b2', '00000000-0000-4000-8000-0000000000d1', 'BETA-hitam', 'BETA-garis', 'BETA-sobek', 'aktif', 'petugas', null, null);
 select public.wali_issue_qr((select user_id from public.profiles where role = 'admin' and aktif limit 1), id, encode(sha256(('qr' || id::text)::bytea), 'hex')) from public.santri where kode in ('ZZ-A','ZZ-B','ZZ-C');
 `;
 

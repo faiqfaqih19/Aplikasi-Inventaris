@@ -114,7 +114,7 @@ test('guardian edit/delete on local Supabase', async (t) => {
       await ubah({ grant, pakaian_id: randomUUID(), warna: 'X' }, 404);
       assert.equal((await row(theirs.id)).warna, 'Merah');
       assert.equal((await ubah({ grant: grantB, pakaian_id: theirs.id, warna: 'Jingga' }, 200, waliB)).warna, 'Jingga');
-      for (const extra of [{ santri_id: a }, { kategori_id: footwear }, { status: 'diarsipkan' }]) {
+      for (const extra of [{ santri_id: a }, { kategori_id: footwear }, { status: 'diarsipkan', alasan_arsip: 'Tidak dibawa santri' }]) {
         await ubah({ grant, pakaian_id: mine.id, warna: 'X', ...extra }, 400);
       }
       await hapus({ grant, pakaian_id: mine.id, warna: 'X' }, 400);
@@ -130,7 +130,7 @@ test('guardian edit/delete on local Supabase', async (t) => {
 
     await t.test('archived clothing cannot be edited or deleted', async () => {
       const archived = await add(grant, category.id, { warna: 'Arsip' });
-      psql(`update public.pakaian set status = 'diarsipkan' where id = '${archived.id}';`);
+      psql(`update public.pakaian set status = 'diarsipkan', alasan_arsip = 'Tidak dibawa santri' where id = '${archived.id}';`);
       await ubah({ grant, pakaian_id: archived.id, warna: 'Baru' }, 404);
       await hapus({ grant, pakaian_id: archived.id }, 404);
       assert.deepEqual([(await row(archived.id)).warna, (await row(archived.id)).status], ['Arsip', 'diarsipkan']);

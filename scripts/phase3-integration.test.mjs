@@ -98,7 +98,7 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
         await check(1);
       }
       for (const [i, item] of ids.entries()) {
-        assert.equal((await request("PATCH", `/api/pakaian/${item}`, owner, { status: "diarsipkan" })).status, 200);
+        assert.equal((await request("PATCH", `/api/pakaian/${item}`, owner, { status: "diarsipkan", alasan_arsip: "Tidak dibawa santri" })).status, 200);
         await check(i === 0 ? 1 : 0);
       }
     } finally {

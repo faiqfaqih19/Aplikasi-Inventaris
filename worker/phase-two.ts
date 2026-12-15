@@ -27,7 +27,7 @@ const mimeExtensions: Record<string, string> = {
 
 const fotoSelect = "id,pakaian_id,mime_type,size_bytes,checksum,status_upload,sync_status,created_at";
 const clothingSelect =
-  "id,santri_id,kategori_id,warna,warna_ai,warna_ai_status,motif,ciri_khusus,status,created_by,created_at,updated_at,foto_pakaian(id,pakaian_id,mime_type,size_bytes,checksum,status_upload,sync_status,created_at)";
+  "id,santri_id,kategori_id,warna,warna_ai,warna_ai_status,motif,ciri_khusus,status,name_tag_terpasang,alasan_arsip,created_by,created_at,updated_at,foto_pakaian(id,pakaian_id,mime_type,size_bytes,checksum,status_upload,sync_status,created_at)";
 
 function requireRecorder(profile: Profile) {
   if (profile.role !== "admin" && profile.role !== "musyrifah") {
@@ -92,6 +92,87 @@ async function listClothing(request: Request, db: SupabaseClient) {
   }
 }
 
+// Antrean "Belum difoto": jumlah pakaian aktif tanpa foto (yang belum gagal) per santri.
+// Dibaca lewat JWT pengguna sehingga RLS menentukan santri yang terlihat.
+export type PhotoQueueRow = { santri_id: string; belum_difoto: number; total: number };
+// Foto pending lebih lama dari ini dianggap unggahan terputus, bukan foto.
+export const stalePendingMs = 10 * 60 * 1000;
+export function hasUsablePhoto(fotos: Array<{ status_upload: string; created_at?: string }> | null, now = Date.now()): boolean {
+  return (fotos ?? []).some((foto) =>
+    foto.status_upload === "ready" ||
+    (foto.status_upload === "pending" && (!foto.created_at || now - Date.parse(foto.created_at) < stalePendingMs)),
+  );
+}
+export function summarizePhotoQueue(
+  rows: Array<{ santri_id: string; foto_pakaian: Array<{ status_upload: string; created_at?: string }> | null }>,
+  now = Date.now(),
+): PhotoQueueRow[] {
+  const bySantri = new Map<string, PhotoQueueRow>();
+  for (const row of rows) {
+    const entry = bySantri.get(row.santri_id) ?? { santri_id: row.santri_id, belum_difoto: 0, total: 0 };
+    entry.total += 1;
+    if (!hasUsablePhoto(row.foto_pakaian, now)) entry.belum_difoto += 1;
+    bySantri.set(row.santri_id, entry);
+  }
+  return [...bySantri.values()].filter((entry) => entry.belum_difoto > 0);
+}
+
+async function photoQueue(db: SupabaseClient) {
+  const rows: Array<{ santri_id: string; foto_pakaian: Array<{ status_upload: string; created_at?: string }> | null }> = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await db
+      .from("pakaian")
+      .select("santri_id,foto_pakaian(status_upload,created_at)")
+      .eq("status", "aktif")
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    checkDb(error);
+    if (!data?.length) break;
+    rows.push(...(data as typeof rows));
+    if (data.length < pageSize) break;
+  }
+  return summarizePhotoQueue(rows);
+}
+
+// Foto baru siap: percobaan lama pada pakaian yang sama (gagal, atau pending terputus) dihapus
+// supaya tidak menahan pengajuan verifikasi. Pending yang masih baru dibiarkan (unggahan paralel).
+async function removeSupersededAttempts(env: PhaseOneEnv, pakaianId: string, keepId: string) {
+  try {
+    const service = createServiceDb(env);
+    const { data } = await service
+      .from("foto_pakaian")
+      .select("id,r2_key,status_upload,created_at")
+      .eq("pakaian_id", pakaianId)
+      .neq("id", keepId)
+      .in("status_upload", ["pending", "failed"]);
+    const stale = (data ?? []).filter((row) =>
+      row.status_upload === "failed" || Date.now() - Date.parse(row.created_at) >= stalePendingMs,
+    );
+    // Hapus hanya bila baris MASIH pending/failed saat penghapusan (unggahan paralel bisa baru menjadi ready
+    // setelah SELECT di atas). Objek R2 dihapus hanya bila baris benar-benar terhapus.
+    const dropIfStillStale = (id: string) => service
+      .from("foto_pakaian")
+      .delete()
+      .eq("id", id)
+      .in("status_upload", ["pending", "failed"])
+      .select("id");
+    for (const row of stale) {
+      let { data: gone, error } = await dropIfStillStale(row.id);
+      if (error) {
+        // sync_jobs menahan FK: hapus job hanya bila foto masih pending/failed, lalu coba sekali lagi.
+        const { data: cur } = await service.from("foto_pakaian").select("status_upload").eq("id", row.id).maybeSingle();
+        if (!cur || cur.status_upload === "ready") continue;
+        await service.from("sync_jobs").delete().eq("foto_id", row.id);
+        ({ data: gone, error } = await dropIfStillStale(row.id));
+      }
+      if (error || !gone?.length) continue;
+      try { await env.PHOTOS?.delete(row.r2_key); } catch { console.error("Inventaris R2 cleanup failed"); }
+    }
+  } catch {
+    console.error("Inventaris stale photo cleanup failed");
+  }
+}
+
 async function deleteClothing(env: PhaseOneEnv, db: SupabaseClient, profile: Profile, id: string) {
   requireRecorder(profile);
   // Otorisasi lewat db user (RLS kamar). Penghapusan foto dan pakaian memakai service DB
@@ -124,6 +205,8 @@ async function handleClothing(request: Request, path: string[], env: PhaseOneEnv
   if (path.length > 2) return fail(404, "Rute tidak ditemukan.");
   if (request.method === "DELETE" && id) return await deleteClothing(env, db, profile, fieldUuid(id));
 
+  if (request.method === "GET" && id === "antrean") return respond(await photoQueue(db));
+
   if (request.method === "GET") {
     if (!id) return respond(await listClothing(request, db));
     const { data, error } = await db
@@ -143,7 +226,7 @@ async function handleClothing(request: Request, path: string[], env: PhaseOneEnv
   const body = await readBody(request);
   const allowed = create
     ? new Set(["santri_id", "kategori_id", "warna", "motif", "ciri_khusus"])
-    : new Set(["kategori_id", "warna", "motif", "ciri_khusus", "status"]);
+    : new Set(["kategori_id", "warna", "motif", "ciri_khusus", "status", "alasan_arsip", "name_tag_terpasang"]);
 
   for (const key of Object.keys(body)) {
     if (!allowed.has(key)) throw new HttpError(400, "Terdapat kolom yang tidak dapat diubah.");
@@ -169,6 +252,19 @@ async function handleClothing(request: Request, path: string[], env: PhaseOneEnv
       throw new HttpError(400, "Status pakaian harus aktif atau diarsipkan.");
     }
     values.status = body.status;
+    if (body.status === "aktif") {
+      values.alasan_arsip = null;
+    } else {
+      const reason = Object.hasOwn(body, "alasan_arsip") ? optionalText(body.alasan_arsip, 200, "Alasan pengarsipan") : null;
+      if (!reason || reason.length < 3) throw new HttpError(400, "Alasan pengarsipan wajib diisi (minimal 3 karakter).");
+      values.alasan_arsip = reason;
+    }
+  } else if (Object.hasOwn(body, "alasan_arsip")) {
+    throw new HttpError(400, "Alasan pengarsipan hanya dapat dikirim bersama status.");
+  }
+  if (!create && Object.hasOwn(body, "name_tag_terpasang")) {
+    if (typeof body.name_tag_terpasang !== "boolean") throw new HttpError(400, "Catatan name tag harus berupa ya atau tidak.");
+    values.name_tag_terpasang = body.name_tag_terpasang;
   }
 
   if (!Object.keys(values).length) throw new HttpError(400, "Isi setidaknya satu kolom.");
@@ -346,6 +442,7 @@ async function handleUploads(
       .select(fotoSelect)
       .single();
     checkDb(updateError);
+    await removeSupersededAttempts(env, foto.pakaian_id, foto.id);
     await enqueuePhotoSync(env, foto.id);
     await enqueueWarnaAi(env, foto.id);
     return respond(updated);
