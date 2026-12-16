@@ -6,6 +6,9 @@ const tanggalMasuk = "2026-12-31";
 const masuk = Date.parse(`${tanggalMasuk}T00:00:00+07:00`);
 const hari = 86400000;
 const batasFoto = 3;
+// Wali memindai QR lama (teks T-0000) atau QR baru dari admin. Santri hanya tak bisa memindai bila kodenya
+// bukan format lama DAN tidak punya QR baru.
+const legacyCode = /^T-[0-9]{4}$/;
 type Student = { id: string; kode: string; nama: string; kamar_id: string; status_pendataan: string; updated_at: string };
 type Clothing = { santri_id: string; created_at: string; foto_pakaian: { status_upload: string; created_at: string }[] };
 type Input = { santri: Student[]; pakaian: Clothing[]; qr: ReadonlySet<string> }; // Hanya pakaian aktif.
@@ -37,7 +40,7 @@ export function buildAttention({ santri, pakaian, qr }: Input, now: Date) {
   for (const student of santri) {
     const age = time - Date.parse(student.updated_at);
     if (student.status_pendataan === 'belum_dimulai') empty.push({ student, priority: age, keterangan: 'Wali belum mulai mengisi pakaian' });
-    if (!qr.has(student.id)) noQr.push({ student, priority: age, keterangan: 'Belum ada QR wali' });
+    if (!legacyCode.test(student.kode) && !qr.has(student.id)) noQr.push({ student, priority: age, keterangan: 'Kode bukan format T-0000 dan belum ada QR wali' });
     if (student.status_pendataan === 'menunggu_verifikasi' && age > 3 * hari) waiting.push({ student, priority: age, keterangan: `Sudah ${Math.floor(age / hari)} hari menunggu verifikasi` });
     const counts = photos.get(student.id);
     if (counts?.bad) bad.push({ student, priority: counts.bad, keterangan: `Foto bermasalah pada ${counts.bad} pakaian` });
@@ -45,7 +48,7 @@ export function buildAttention({ santri, pakaian, qr }: Input, now: Date) {
   }
   const items = [
     summarize('wali_belum_mengisi', 'Wali belum mengisi pakaian', 'Hubungi wali yang belum memulai pendataan.', days <= 7 ? 'tinggi' : 'sedang', empty),
-    summarize('tanpa_qr_wali', 'Santri belum punya QR wali', 'Terbitkan QR wali untuk santri ini.', before ? 'tinggi' : 'sedang', noQr),
+    summarize('tanpa_qr_wali', 'Santri tidak dapat dipindai', 'Perbaiki kode santri (format T-0000) atau terbitkan QR wali baru.', before ? 'tinggi' : 'sedang', noQr),
     summarize('foto_bermasalah', 'Foto gagal atau macet', 'Periksa unggahan foto yang gagal atau tertunda lebih dari 10 menit.', 'tinggi', bad),
     summarize('verifikasi_lama', 'Verifikasi menunggu lama', 'Periksa pendataan yang menunggu verifikasi lebih dari 3 hari.', 'sedang', waiting),
   ];

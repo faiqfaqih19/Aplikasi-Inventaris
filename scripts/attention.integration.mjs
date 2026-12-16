@@ -11,7 +11,7 @@ const service = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, opts);
 const sql = input => execFileSync('docker', ['exec','-i','supabase-APlikasi-INventaris-database-cbba2b84b521','psql','-U','postgres','-d','postgres','-qAt','-v','ON_ERROR_STOP=1'], {input, encoding:'utf8'});
 async function data(promise) { const { data, error } = await promise; assert.ifError(error); return data; }
 
-const titles = { wali_belum_mengisi:'Wali belum mengisi pakaian', tanpa_qr_wali:'Santri belum punya QR wali', foto_bermasalah:'Foto gagal atau macet', verifikasi_lama:'Verifikasi menunggu lama' };
+const titles = { wali_belum_mengisi:'Wali belum mengisi pakaian', tanpa_qr_wali:'Santri tidak dapat dipindai', foto_bermasalah:'Foto gagal atau macet', verifikasi_lama:'Verifikasi menunggu lama' };
 test('akses dan kontrak panel perhatian', async t => {
   const users = [];
   async function account(role) {

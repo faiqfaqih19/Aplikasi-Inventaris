@@ -57,3 +57,22 @@ test('QR yang ada dikecualikan; verifikasi harus melewati tiga hari', () => {
   assert.deepEqual(item(data,'verifikasi_lama').contoh.map(x=>x.santri_id), ['C','B']);
   assert.equal(item(data,'verifikasi_lama').contoh[0].keterangan, 'Sudah 5 hari menunggu verifikasi');
 });
+
+test('QR lama T-0000 cukup untuk dipindai; hanya kode lain tanpa QR baru yang ditandai', () => {
+  // Produksi: semua santri berkode T-0000 dan tidak punya QR baru. Mereka tetap dapat dipindai wali.
+  const santri = [
+    { ...student('lama'), kode: 'T-0847' },
+    { ...student('salah-format'), kode: 'T-084' },
+    { ...student('huruf'), kode: 'X-0847' },
+    { ...student('baru'), kode: 'ABC' },
+    { ...student('lama-ber-qr-baru'), kode: 'T-0001' },
+  ];
+  const data = report(-15 * day, { santri, qr: new Set(['baru', 'lama-ber-qr-baru']) });
+  const row = item(data, 'tanpa_qr_wali');
+  assert.deepEqual(row.contoh.map(x => x.santri_id).sort(), ['huruf', 'salah-format']);
+  assert.equal(row.jumlah, 2);
+  assert.equal(row.judul, 'Santri tidak dapat dipindai');
+  // Seluruh santri berkode lama tanpa QR baru bukan masalah (alarm palsu 314 santri di produksi).
+  const all = report(-15 * day, { santri: Array.from({ length: 300 }, (_, i) => ({ ...student(`s${i}`), kode: `T-${String(i).padStart(4, '0')}` })) });
+  assert.equal(item(all, 'tanpa_qr_wali').jumlah, 0);
+});
