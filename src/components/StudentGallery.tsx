@@ -54,12 +54,16 @@ type CategorySummary = {
   batas_jumlah?: number | null;
 };
 
+export function isStalePendingPhoto(foto: PhotoItem, now = Date.now()): boolean {
+  return foto.status_upload === "pending" && now - Date.parse(foto.created_at) > 10 * 60 * 1000;
+}
+
 // Pakaian aktif tanpa foto (foto gagal tidak dihitung sebagai foto).
 // Pending yang sudah lama dianggap unggahan terputus (selaras dengan worker, 10 menit).
 export function needsPhoto(item: ClothingItem, now = Date.now()): boolean {
   return item.status === "aktif" && !(item.foto_pakaian ?? []).some((foto) =>
     foto.status_upload === "ready" ||
-    (foto.status_upload === "pending" && now - Date.parse(foto.created_at) < 10 * 60 * 1000),
+    (foto.status_upload === "pending" && !isStalePendingPhoto(foto, now)),
   );
 }
 
@@ -75,10 +79,12 @@ function PrivatePhoto({
   foto,
   token,
   alt,
+  stale,
 }: {
   foto: PhotoItem | undefined;
   token: string | undefined;
   alt: string;
+  stale: boolean;
 }) {
   const [src, setSrc] = useState<string>("");
   const [failed, setFailed] = useState(false);
@@ -118,7 +124,7 @@ function PrivatePhoto({
     return <div className="photo-placeholder">Belum ada foto</div>;
   }
   if (foto.status_upload === "pending") {
-    return <div className="photo-placeholder pending">Menunggu unggah…</div>;
+    return <div className="photo-placeholder pending">{stale ? "Unggahan terputus. Ambil foto ulang." : "Menunggu unggah…"}</div>;
   }
   if (foto.status_upload === "failed" || failed) {
     return <div className="photo-placeholder failed">Foto gagal dimuat</div>;
@@ -449,7 +455,8 @@ export function StudentGallery({
     }
   };
 
-  const pendingPhotos = useMemo(() => items.filter((item) => needsPhoto(item)), [items]);
+  const now = Date.now();
+  const pendingPhotos = items.filter((item) => needsPhoto(item, now));
   // Dialog tetap terbuka selama kartunya aktif, walau unggahan sudah pending/ready di daftar.
   const captureItem = captureId ? items.find((item) => item.id === captureId && item.status === "aktif") ?? null : null;
   const captureIndex = captureItem ? Math.max(0, pendingPhotos.findIndex((item) => item.id === captureItem.id)) : 0;
@@ -679,6 +686,7 @@ export function StudentGallery({
             const latestPhoto =
               item.foto_pakaian?.find((f) => f.status_upload === "ready") ||
               item.foto_pakaian?.[0];
+            const stale = latestPhoto ? isStalePendingPhoto(latestPhoto, now) : false;
             return (
               <article
                 key={item.id}
@@ -687,6 +695,7 @@ export function StudentGallery({
                 <div className="clothing-media">
                   <PrivatePhoto
                     foto={latestPhoto}
+                    stale={stale}
                     token={token}
                     alt={`${categoryName(item.kategori_id)} - ${student.nama}`}
                   />
@@ -721,14 +730,14 @@ export function StudentGallery({
                             latestPhoto.status_upload === "ready"
                               ? "Siap"
                               : latestPhoto.status_upload === "pending"
-                                ? "Tertunda"
+                                ? stale ? "Unggahan terputus" : "Tertunda"
                                 : "Gagal"
                           }`
                         : "Tanpa foto"}
                     </span>
                     {canRecord && (
                       <div className="clothing-actions flex-wrap max-md:w-full max-md:[&>button]:grow">
-                        {needsPhoto(item) && (
+                        {needsPhoto(item, now) && (
                           <button type="button" className="button primary min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5" onClick={() => setCaptureId(item.id)}>
                             <Camera size={15} aria-hidden="true" /> <span>Foto</span>
                           </button>

@@ -103,6 +103,7 @@ test('expired or revoked grant empties the list and flags expiry; other errors a
     let mode = 'ok';
     const list = mod.createWaliList(async () => {
       if (mode === 'expired') throw new Error('Pindai ulang QR santri untuk melanjutkan.');
+      if (mode === 'offline') throw new TypeError('Load failed');
       if (mode === 'down') throw new Error('Jaringan putus');
       return result(groupsA);
     });
@@ -117,6 +118,9 @@ test('expired or revoked grant empties the list and flags expiry; other errors a
     await list.load('g');
     assert.equal(list.get().status, 'error');
     assert.equal(list.get().message, 'Jaringan putus');
+    mode = 'offline';
+    await list.load('g');
+    assert.match(list.get().message, /Periksa koneksi internet/);
     mode = 'ok';
     await list.load('g');
     assert.equal(list.get().status, 'ready');

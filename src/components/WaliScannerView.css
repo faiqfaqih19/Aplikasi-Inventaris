@@ -1,3 +1,6 @@
+main:has(> :is(.wali-scanner, .wali-entry)) > header h1 { font-size: max(22px, 1.25rem); }
+.wali-entry :is(button, select, input, summary) { min-height: 44px; min-width: 44px; }
+
 .wali-scanner {
   box-sizing: border-box;
   display: grid;
@@ -16,7 +19,7 @@
 .wali-scanner *::before,
 .wali-scanner *::after { box-sizing: border-box; }
 
-.wali-scanner-head h2 { margin: 0; font-size: 1.25rem; font-weight: 700; }
+.wali-scanner-head h2 { margin: 0; font-size: max(18px, 1.25rem); font-weight: 700; }
 .wali-scanner-head p { margin: .25rem 0 0; font-size: .9rem; line-height: 1.4; color: var(--inv-mist); overflow-wrap: anywhere; }
 
 .wali-scanner-stage {
@@ -105,14 +108,15 @@
   padding-top: .75rem;
   border-top: 1px solid color-mix(in srgb, var(--inv-mist) 45%, var(--inv-lagoon));
 }
-.wali-scanner-foot p { margin: 0; font-size: .8rem; line-height: 1.4; text-align: center; color: var(--inv-mist); overflow-wrap: anywhere; }
+.wali-scanner-foot p { margin: 0; font-size: max(12px, .8rem); line-height: 1.4; text-align: center; color: var(--inv-mist); overflow-wrap: anywhere; }
 
 .wali-scanner-off button,
 .wali-scanner-gallery {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.75rem;
+  min-height: max(44px, 2.75rem);
+  min-width: 44px;
   max-width: 100%;
   padding: .5rem 1rem;
   border: 2px solid var(--inv-cream);

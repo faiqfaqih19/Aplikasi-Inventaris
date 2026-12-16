@@ -245,6 +245,7 @@ export async function authorize(request: Request, env: PhaseOneEnv) {
   });
   const user = await db.auth.getUser(token);
   if (user.error || !user.data.user) {
+    if (user.error?.status === 429) throw new HttpError(429, "Layanan login sedang membatasi permintaan. Tunggu beberapa saat lalu coba lagi.");
     if (user.error?.status && user.error.status >= 500) throw new HttpError(503, "Layanan login belum tersedia.");
     throw new HttpError(401, "Sesi berakhir. Silakan masuk kembali.");
   }

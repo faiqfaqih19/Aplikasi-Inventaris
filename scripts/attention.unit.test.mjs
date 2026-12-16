@@ -12,6 +12,17 @@ const student = id => ({ id, nama: id, kode: id, kamar_id: 'A', updated_at: iso(
 const report = (offset, input = {}) => buildAttention({ santri: [], pakaian: [], qr: new Set(), ...input }, new Date(start + offset));
 const item = (data, code) => data.items.find(row => row.kode === code);
 
+const { summarizePhotoQueue } = await vite.ssrLoadModule('/worker/phase-two.ts');
+for (const [age, count] of [[599999, 0], [600000, 0], [600001, 1]]) {
+  test(`pending ${age} ms konsisten pada antrean dan kedua peringatan`, () => {
+    const now = start + 4 * day;
+    const pakaian = [clothing('A', [{ status_upload: 'pending', created_at: iso(now - age) }])];
+    const data = report(now - start, { santri: [student('A')], pakaian });
+    assert.deepEqual([summarizePhotoQueue(pakaian, now).length, item(data, 'foto_bermasalah').jumlah,
+      item(data, 'belum_difoto_lama').jumlah], [count, count, count]);
+  });
+}
+
 test('fase, kalender WIB, dan prioritas H-7', () => {
   for (const [offset, days] of [[-60000, 1], [0, 0], [2*day, -2], [-7*day, 7], [-8*day, 8]]) {
     const data = report(offset);

@@ -575,11 +575,11 @@ button:disabled {
   font-weight: 550;
 }
 .status-belum_dimulai {
-  color: #66736d;
+  color: #55625c;
   background: #f0f3f1;
 }
 .status-diproses {
-  color: #946d24;
+  color: #7d5a15;
   background: #fff5df;
 }
 .status-menunggu_verifikasi {
@@ -767,7 +767,7 @@ tbody tr:hover {
 }
 .empty-state p {
   font-size: 12px;
-  color: #89948f;
+  color: #56645d;
   max-width: 340px;
   margin: 6px auto 14px;
   line-height: 1.6;
@@ -1490,7 +1490,6 @@ tbody tr:hover {
 }
 .empty-state p {
   margin: 0 0 16px;
-  opacity: 0.75;
 }
 
 .phase3-stack {

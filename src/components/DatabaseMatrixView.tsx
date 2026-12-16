@@ -117,7 +117,7 @@ export function DatabaseMatrixView({
       </div>
 
       <p className="text-[12px] text-subtle md:hidden">Geser untuk melihat kolom lain.</p>
-      <div className="table-scroll max-w-full overflow-x-auto rounded-box border border-[color:var(--inv-mist)]" role="region" aria-label="Heatmap kategori pakaian" tabIndex={0}>
+      <div className="table-scroll relative w-full min-w-0 max-w-full overflow-x-auto [contain:inline-size] rounded-box border border-[color:var(--inv-mist)]" role="region" aria-label="Heatmap kategori pakaian" tabIndex={0}>
         <table className="w-full border-separate border-spacing-0 text-sm text-ink">
           <caption className="sr-only">Jumlah pakaian aktif per santri dan kategori</caption>
           <thead className="bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))]">
@@ -133,7 +133,7 @@ export function DatabaseMatrixView({
             {rows.map(({ student, counts, filled }) => (
               <tr key={student.id} className="cursor-pointer hover:bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))] focus-within:bg-[color-mix(in_srgb,var(--inv-mist)_22%,var(--inv-cream))]" onClick={() => onInspectStudent(student.id)}>
                 <th scope="row" className="sticky left-0 z-10 bg-[color:var(--inv-cream)] border-b border-r border-[color:var(--inv-mist)] px-3 py-2 text-left">
-                  <button type="button" className="min-h-[44px] min-w-[44px] max-w-36 wrap-anywhere text-left font-semibold text-ink hover:underline" aria-label={`Lihat detail ${student.nama} (${student.kode})`}>
+                  <button type="button" className="min-h-[44px] min-w-[44px] w-full max-w-full whitespace-normal wrap-anywhere text-left font-semibold text-ink hover:underline" aria-label={`Lihat detail ${student.nama} (${student.kode})`}>
                     {student.nama}
                   </button>
                   <span className="block text-[12px] font-normal text-muted">{student.kode} · {student.kamar_nama}</span>
@@ -142,7 +142,7 @@ export function DatabaseMatrixView({
                   const count = counts[index] ?? 0;
                   return (
                     <td key={category.id} className="border-b border-[color:var(--inv-mist)] px-3 py-2 text-center">
-                      <span className={`${countClass} ${count === 0 ? "border border-dashed border-rose-200 bg-rose-50 text-rose-600" : count === 1 ? "bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-[color:var(--inv-lagoon)] font-bold" : "bg-[color:var(--inv-lagoon)] text-[color:var(--inv-cream)] font-bold"}`}>{count}</span>
+                      <span className={`${countClass} ${count === 0 ? "border border-dashed border-rose-300 bg-rose-50 text-rose-800" : count === 1 ? "bg-[color-mix(in_srgb,var(--inv-sage)_32%,var(--inv-cream))] text-[color:var(--inv-lagoon)] font-bold" : "bg-[color:var(--inv-lagoon)] text-[color:var(--inv-cream)] font-bold"}`}>{count}</span>
                     </td>
                   );
                 })}

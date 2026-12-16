@@ -106,6 +106,59 @@ test("Phase 3 verification workflow, dashboard, search, and audit log", async (t
     }
   });
 
+  await t.test("hapus kartu aktif menyesuaikan status tanpa menghapus riwayat", async t => {
+    const [admin, koordinator, musyrifah] = users;
+    const api = async (method, route, email, body) => {
+      const res = await request(method, route, email, body);
+      assert.equal(res.status, method === 'POST' && ['/api/santri', '/api/pakaian'].includes(route) ? 201 : 200, route);
+      return res.body.data;
+    };
+    const student = await api('POST', '/api/santri', admin, {
+      kode: `DEL-${Date.now()}`, nama: 'Uji Hapus', kelas: 'Uji', kamar_id: k01.id,
+    });
+    const url = `/api/santri/${student.id}`;
+    const add = async () => (await api('POST', '/api/pakaian', musyrifah, { santri_id: student.id, kategori_id: category.id })).id;
+    const erase = id => api('DELETE', `/api/pakaian/${id}`, musyrifah);
+    const check = async expected => assert.equal((await api('GET', url, admin)).status_pendataan, expected);
+    const submit = () => api('POST', `${url}/submit`, musyrifah, {});
+    const verify = status => api('POST', `${url}/verify`, koordinator, { status, catatan: 'Uji hapus' });
+    const history = () => api('GET', `/api/verifikasi?santri_id=${student.id}`, musyrifah);
+    try {
+      const archived = await add();
+      await api('PATCH', `/api/pakaian/${archived}`, musyrifah, {status: 'diarsipkan', alasan_arsip: 'Tidak dibawa'});
+      const first = await add(), last = await add();
+      await submit();
+      await verify('disetujui');
+      const before = await history();
+      assert.ok(before.length);
+      await erase(archived);
+      await check('terverifikasi');
+      for (const [id, expected, left] of [[first, 'menunggu_verifikasi', 1], [last, 'belum_dimulai', 0]]) {
+        await t.test(`hapus kartu, sisa ${left}`, async () => {
+          await erase(id);
+          assert.equal((await api('GET', `/api/pakaian?santri_id=${student.id}`, musyrifah)).length, left);
+          await check(expected);
+          assert.deepEqual(await history(), before);
+        });
+      }
+      for (const status of ['menunggu_verifikasi', 'perlu_perbaikan', 'terverifikasi', 'diproses']) {
+        await t.test(`hapus kartu aktif terakhir dari ${status} meski ada arsip`, async () => {
+          const archive = await add();
+          await api('PATCH', `/api/pakaian/${archive}`, musyrifah, { status: 'diarsipkan', alasan_arsip: 'Tidak dibawa' });
+          const active = await add();
+          if (status !== 'diproses') await submit();
+          if (status === 'perlu_perbaikan' || status === 'terverifikasi') await verify(status === 'terverifikasi' ? 'disetujui' : status);
+          await check(status);
+          try { await erase(active); await check('belum_dimulai'); }
+          finally { await erase(archive); }
+        });
+      }
+      await add(); // DELETE santri di bawah juga menguji cascade.
+    } finally {
+      await api('DELETE', url, admin);
+    }
+  });
+
   await t.test("clothing search: musyrifah dapat mencari pakaian kamar mana pun", async () => {
     const m1Search = await request("GET", "/api/pakaian/search?q=Hijau", "musyrifah01@inventaris.test");
     assert.equal(m1Search.status, 200);

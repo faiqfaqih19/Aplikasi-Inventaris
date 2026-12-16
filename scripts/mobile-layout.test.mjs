@@ -24,6 +24,29 @@ const plan = {
 };
 const widths = [360, 390, 430];
 
+// Paint the text and background separately, compositing each ancestor's opacity.
+function contrast(selector) {
+  const el = document.querySelector(selector);
+  const pixel = () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c.getContext('2d'); };
+  function luminance(text) {
+    let child;
+    for (let node = el; node; node = node.parentElement) {
+      const ctx = pixel(), style = getComputedStyle(node);
+      ctx.fillStyle = style.backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      if (child) ctx.drawImage(child.canvas, 0, 0);
+      else if (text) { ctx.fillStyle = style.color; ctx.fillRect(0, 0, 1, 1); }
+      child = pixel(); child.globalAlpha = Number(style.opacity); child.drawImage(ctx.canvas, 0, 0);
+    }
+    const ctx = pixel(); ctx.fillStyle = 'white'; ctx.fillRect(0, 0, 1, 1); ctx.drawImage(child.canvas, 0, 0);
+    const [r,g,b] = Array.from(ctx.getImageData(0,0,1,1).data, x => x / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    return .2126*r + .7152*g + .0722*b;
+  }
+  if (!el) return null;
+  const a = luminance(true), b = luminance(false);
+  return (Math.max(a,b) + .05) / (Math.min(a,b) + .05);
+}
+
 const probe = `(() => {
   const vw = innerWidth, vh = innerHeight, out = [];
   const shown = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !e.closest('[hidden],.sr-only'); };
@@ -62,6 +85,12 @@ test('HP: tanpa elemen tertutup, tanpa geser samping, target sentuh >= 44px, tek
         const cats = [{ id: 'c1', nama: 'Gamis', aktif: true, batas_jumlah: 5 }, { id: 'c2', nama: 'Sepatu', aktif: true, batas_jumlah: 1 }, { id: 'c3', nama: 'Seragam Sekolah', aktif: true, batas_jumlah: null }];
         const real = window.fetch;
         window.fetch = async (p) => { p = String(p); if (!p.startsWith('/api/')) return real(p);
+          if (p === '/api/database/overview') return json({
+            role: 'admin', generated_at: '2026-12-01',
+            summary: { total_kamar: 2, total_santri: 14, total_kategori_aktif: 3, total_pakaian_aktif: 0, total_foto_ready: 0, total_foto_bytes: 0, total_verifikasi: 0, status_breakdown: {} },
+            kategori: cats, kamar: ${JSON.stringify(rooms)}, anomalies: [], tables_meta: [],
+            santri: ${JSON.stringify(students)}.map(s => ({ ...s, kategori_counts: {}, kamar_nama: 'Kamar Uji', pakaian_aktif: 0, foto_ready: 0, kategori_terisi: 0, total_foto_bytes: 0 })),
+          });
           if (p === '/api/session') return json(${JSON.stringify(profile)});
           if (p === '/api/wali/scan') return json({ grant: 'uji', expires_in: 600, santri: { nama: 'Santri Batas' }, kategori: [] });
           if (p === '/api/wali/pakaian') return json({ groups: [] });
@@ -155,6 +184,52 @@ test('HP: tanpa elemen tertutup, tanpa geser samping, target sentuh >= 44px, tek
       for (const w of widths) {
         await send('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 2, mobile: true });
         await send('Page.navigate', { url }); await sleep(3200);
+        if (role === 'admin') {
+          const issues = [];
+          const check = (ok, message) => { if (!ok) issues.push(message); };
+          const checkContrast = async selector => {
+            const ratio = await ev(`(${contrast})(${JSON.stringify(selector)})`);
+            check(ratio >= 4.5, `${selector}: ${ratio}:1`);
+          };
+          await click(nav, 'Menu');
+          const focus = await ev(`(() => {
+            const box = document.querySelector('${drawer}');
+            const buttons = box.querySelectorAll('button'), first = buttons[0], last = buttons[buttons.length-1];
+            const wrap = (from, to, shiftKey) => {
+              from.focus(); const event = new KeyboardEvent('keydown', {key:'Tab', shiftKey, bubbles:true, cancelable:true});
+              from.dispatchEvent(event); return event.defaultPrevented && document.activeElement === to;
+            };
+            const blocked = ['main','${nav}'].every(s => document.querySelector(s).closest('[inert]') || box.matches(':modal'));
+            return [wrap(first,last,true), wrap(last,first,false), Boolean(blocked)];
+          })()`);
+          check(focus?.every(Boolean), 'Siklus fokus dan latar inert: ' + JSON.stringify(focus));
+          await send('Input.dispatchKeyEvent', {type:'keyDown', key:'Escape', code:'Escape'});
+          await send('Input.dispatchKeyEvent', {type:'keyUp', key:'Escape', code:'Escape'});
+          check(await ev(`!document.querySelector('${drawer}') && document.activeElement === document.querySelector('${nav} [aria-haspopup=dialog]')`), 'Esc harus kembali ke Menu');
+          await click(nav, 'Menu'); await click(drawer, 'Pusat Data');
+          for (let i=0; i<50 && !await ev('!!document.querySelector("#database-tab-matrix")'); i++) await sleep(100);
+          check(await ev(`document.querySelector('main h1').innerText === 'Pusat Data' && document.querySelector('main h1').getAttribute('aria-label') === 'Pusat Data & Matriks'`), 'Judul Pusat Data pendek dengan nama lengkap');
+          await checkContrast('.status-belum_dimulai'); await checkContrast('.status-diproses');
+          await ev(`document.querySelector('#database-tab-matrix').click()`);
+          const matrix = await ev(`(() => {
+            const region = document.querySelector('[aria-label="Heatmap kategori pakaian"]');
+            region.scrollIntoView();
+            const name = [...region.querySelectorAll('tbody th button')].sort((a,b) => b.textContent.length-a.textContent.length)[0];
+            const range = document.createRange(); range.selectNodeContents(name);
+            const contained = [...range.getClientRects()].every(r => r.right <= name.closest('th').getBoundingClientRect().right);
+            region.scrollLeft = region.scrollWidth;
+            const navFits = [...document.querySelectorAll('${nav} button')].every(b => { const r=b.getBoundingClientRect();return r.left >= 0 && r.right <= ${w} && r.bottom <= innerHeight; });
+            return [document.documentElement.scrollWidth, innerWidth, region.scrollLeft, contained, navFits];
+          })()`);
+          check(matrix && matrix[0] <= w && matrix[0] <= matrix[1] && matrix[2]>0 && matrix[3] && matrix[4], 'Matriks: ' + JSON.stringify(matrix));
+          await checkContrast('#database-panel-matrix tbody td span');
+          await click(nav, 'Menu'); await click(drawer, 'Log Audit');
+          for (let i=0; i<50 && !await ev('!!document.querySelector(".empty-state p")'); i++) await sleep(100);
+          await checkContrast('.empty-state p');
+          assert.deepEqual(issues, [], `Admin ${w}: ${issues.join('; ')}`);
+          // Start the existing history checks with a clean home entry.
+          await click(nav, 'Dashboard');
+        }
         for (const page of plan[role]) {
           if (!await click(nav, page)) {
             assert.ok(await click(nav, 'Menu'), `${role}/${page}/${w}: tombol Menu tidak ditemukan`);

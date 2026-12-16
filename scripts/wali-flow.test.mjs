@@ -183,7 +183,7 @@ async function flow() {
   await until(() => text().includes('Jaringan putus'), 'Save error must keep form open');
   check(details().every((input, i) => input.value === values[i]) && writes.length === 1, 'Failed batch must keep all drafts and send only one POST');
   click('Simpan');
-  await until(() => text().includes('4 item') && values.every(value => text().includes(value)), 'Batch save must open profile with all current cards');
+  await until(() => text().includes('4 pakaian') && values.every(value => text().includes(value)), 'Batch save must open profile with all current cards');
   check(text().includes('3 pakaian tercatat.') && writes.length === 2, 'Successful retry must report its count and send only one POST');
   check(!button('Pindai QR santri lain') && text().includes('Untuk memindai santri lain, keluar lalu masuk lagi.') && Object.values(santri).every(value => text().includes(value)), 'Profile must retain identity but offer no way to scan another student');
   check(!el('form') && !el('input') && !el('video'), 'Profile must stay read-only');
@@ -196,13 +196,13 @@ async function flow() {
   check(writes.length === 2, 'Uncapped batch must not submit 31 items');
   setInput(quantity(), '1');
   click('Simpan');
-  await until(() => text().includes('5 item'), 'Second save did not update count');
+  await until(() => text().includes('5 pakaian'), 'Second save did not update count');
   check(document.querySelectorAll('article:has(h4)').length === 2 && scans === 1, 'Each category needs its own card under the same scan');
   click('Tambah pakaian');
   await until(() => button('Kembali ke profil'), 'Additional entry did not open');
   setInput(details()[0], 'Draf tertunda');
   click('Kembali ke profil');
-  await until(() => !el('form') && text().includes('5 item'), 'Back must leave saved items intact');
+  await until(() => !el('form') && text().includes('5 pakaian'), 'Back must leave saved items intact');
   check(writes.length === 3, 'Back must not write another item');
   click('Tambah pakaian');
   await until(() => details()[0]?.value === 'Draf tertunda', 'Returning to form must preserve draft');
@@ -304,7 +304,7 @@ async function flow() {
   await finishGuide();
   await until(() => el('form select'), 'Guide did not open item form');
   click('Kembali ke profil');
-  await until(() => !el('form') && text().includes('4 item'), 'Profile must list all four items');
+  await until(() => !el('form') && text().includes('4 pakaian'), 'Profile must list all four items');
 
   check(!button('Pindai QR santri lain') && !/Pindai QR santri lain/.test(text()), 'Profile must not offer scanning another student');
   check(text().includes('Untuk memindai santri lain, keluar lalu masuk lagi.'), 'Profile must explain how to change student');
@@ -369,7 +369,7 @@ async function flow() {
   yes.click();
   await until(() => !card('Merah') && text().includes('Pakaian dihapus.'), 'Deleted card must disappear');
   check(calls.length === 3 && calls[2].path === '/api/wali/pakaian/hapus' && calls[2].body.pakaian_id === 'a1', 'Double click must send exactly one delete');
-  check(text().includes('3 item'), 'Count must drop after delete');
+  check(text().includes('3 pakaian'), 'Count must drop after delete');
 
   // Kuota turun: kategori penuh muncul lagi.
   click('Tambah pakaian');
@@ -406,7 +406,8 @@ let scans = 0;
 const api = async path => {
   check(path === '/api/wali/scan', 'Only scan may be called: ' + path);
   scans++;
-  throw new Error(lockedMessage);
+  if (scans === 4) throw new TypeError('Failed to fetch');
+  throw new Error([lockedMessage, 'QR tidak valid.', 'Terlalu banyak percobaan. Coba lagi nanti.'][scans - 1]);
 };
 
 async function flow() {
@@ -416,13 +417,18 @@ async function flow() {
   await until(() => el('.wali-scanner-status')?.textContent === lockedMessage, 'Locked rejection must show the server message as is');
   check(scans === 1 && !el('.clothing-rules') && !el('form'), 'Rejected scan must stay on scanner');
   check(!/Error|403|undefined/.test(text()), 'No technical error text: ' + text());
+  for (const expected of ['QR tidak valid.', 'Terlalu banyak percobaan. Coba lagi nanti.', 'QR belum dapat diperiksa. Periksa koneksi internet, lalu pindai lagi.']) {
+    await scanFromGallery();
+    await until(() => el('.wali-scanner-status').textContent === expected, expected);
+    check(!el('input[type=file]').disabled && el('.wali-scanner-gallery').getBoundingClientRect().width > 0, 'Galeri harus tersedia');
+  }
 }
 
 export { flow };
 `;
 
 
-async function inChrome(entrySource) {
+async function inChrome(entrySource, width) {
   const scratch = await mkdtemp(join(process.env.TMPDIR || tmpdir(), 'wali-flow-'));
   let complete;
   const result = new Promise(resolve => { complete = resolve; });
@@ -438,9 +444,13 @@ async function inChrome(entrySource) {
         resolveId: source => source === fixture ? fixture : null,
         load: source => source === fixture ? entrySource : null,
         configureServer(server) {
+          server.middlewares.use('/__screen', (_req, res) => {
+            res.setHeader('Content-Type', 'text/html');
+            res.end(`<iframe style="border:0;width:${width}px;height:800px" src="/__wali"></iframe>`);
+          });
           server.middlewares.use('/__wali', (_req, res) => {
             res.setHeader('Content-Type', 'text/html');
-            res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><main style="width:min(100%,390px)"></main><script type="module">
+            res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><main style="width:min(100%,${width ?? 390}px)"></main><script type="module">
               const report = (body) => fetch('/__wali_result', { method: 'POST', body });
               addEventListener('error', event => report(event.message));
               import('${fixture}').then(({ flow }) => flow()).then(() => report('PASS'), error => report(error.stack));
@@ -457,7 +467,7 @@ async function inChrome(entrySource) {
     });
     await vite.listen();
     browser = spawn(chrome, ['--headless', '--no-first-run', '--disable-background-networking', '--window-size=390,844',
-      '--user-data-dir=' + join(scratch, 'profile'), `http://127.0.0.1:${vite.httpServer.address().port}/__wali`,
+      '--user-data-dir=' + join(scratch, 'profile'), `http://127.0.0.1:${vite.httpServer.address().port}/${width ? "__screen" : "__wali"}`,
     ], { stdio: ['ignore', 'ignore', 'pipe'] });
     let stderr = '';
     browser.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-2000); });
@@ -478,3 +488,52 @@ const skip = chrome ? false : 'Set CHROME_BIN to test in Chrome';
 test('Wali batch saves three distinct rows, replays safely and isolates the scanned student', { skip }, () => inChrome(entry));
 test('Wali edits and deletes own clothing with confirmation, quota refresh and no way to scan another student', { skip }, () => inChrome(editEntry));
 test('Wali scan rejected for another student shows the server message on the scanner', { skip }, () => inChrome(lockedEntry));
+const mobileAudit = prelude + `
+export async function flow() {
+  const failures = [];
+  const expect = (ok, msg) => { if (!ok) failures.push(msg); };
+  const size = (...nodes) => { for (const node of nodes) {
+    const {width, height} = node.getBoundingClientRect();
+    expect(width >= 44 && height >= 44, (node.textContent.trim().slice(0,24) || node.tagName) + ': ' + width + '×' + height);
+  }};
+  const gap = (a,b) => { const x=a.getBoundingClientRect(), y=b.getBoundingClientRect();
+    if (x.bottom > y.top) expect(y.left-x.right >= 8, 'Jarak tombol: ' + (y.left-x.right)); };
+  const font = (selector,min) => { const px=parseFloat(getComputedStyle(el(selector)).fontSize); expect(px>=min, selector + ': ' + px); };
+  const api = async path => path.endsWith('/scan') ? { grant:'g', expires_in:600, santri:{nama:'Uji'}, kategori:[{id:'k',nama:'Gamis',terisi:1,batas_jumlah:5}] }
+    : path.endsWith('/pakaian') ? {groups:[{nama:'Gamis',kategori_id:'k',items:[{id:'1',warna:'Biru',status:'aktif'}]}]}
+    : Promise.reject(new TypeError('Failed to fetch'));
+  const main = el('main');
+  main.className = 'p-4';
+  createRoot(main).render(createElement(ReactHost));
+  function ReactHost() { return [createElement('header',{key:'header'},createElement('h1',{className:'text-xl font-bold'},'Wali')),createElement(WaliEntry,{key:'entry',api,startPaused:true})]; }
+  await until(() => el('.wali-scanner-gallery'), 'Pemindai');
+  size(el('.wali-scanner-off button'),el('.wali-scanner-gallery'));
+  await scanFromGallery();
+  for (const step of [1,2,3]) {
+    await until(() => el('[data-guide-step]')?.dataset.guideStep === String(step), 'Bagian '+step);
+    const next = button(step===3 ? 'Lanjut ke input pakaian' : 'Selanjutnya');
+    size(next); if(step>1) { size(button('Kembali')); gap(button('Kembali'),next); }
+    const hint='Gulir ke bawah, lalu ketuk '+next.textContent.trim();
+    expect(el('.clothing-rules header').textContent.includes(hint),hint);
+    font('.rules-banner small',12); font('.clothing-rules header small',12); font('.clothing-rules h3',16);
+    if(step===3) size(el('summary'));
+    next.click();
+  }
+  await until(() => el('dialog[open]'), 'Pengingat'); size(button('Saya mengerti')); click('Saya mengerti');
+  await until(() => el('form select'), 'Form'); font('h1',22); font('#wali-title',18);
+  size(el('select'),...document.querySelectorAll('form input'),button('Simpan'),button('Kembali ke profil'));
+  gap(button('Simpan'),button('Kembali ke profil'));
+  expect(el('form').textContent.includes('setiap pakaian'),'Instruksi setiap pakaian');
+  click('Simpan'); await until(() => el('form [role=alert]').textContent, 'Galat simpan');
+  const offline = node => expect(node.textContent.includes('Periksa koneksi internet') && !node.textContent.includes('Failed to fetch'),node.textContent);
+  offline(el('form [role=alert]')); click('Kembali ke profil');
+  await until(() => button('Ubah'), 'Profil'); size(button('Tambah pakaian'));
+  expect(text().includes('1 pakaian') && !/1 item/.test(text()),'Ringkasan 1 pakaian');
+  click('Ubah'); await until(() => el('li form'), 'Form ubah'); click('Simpan');
+  await until(() => el('li form [role=alert]'), 'Galat ubah'); offline(el('li form [role=alert]')); click('Batal');
+  await until(() => button('Hapus'), 'Hapus'); click('Hapus'); await until(() => el('dialog[open]'), 'Konfirmasi'); click('Ya, Hapus');
+  await until(() => el('dialog[open] [role=alert]'), 'Galat hapus'); offline(el('dialog[open] [role=alert]'));
+  check(!failures.length,innerWidth+'px: '+failures.join('; '));
+}
+`;
+for (const width of [360,390,430]) test('Audit wali pada '+width+'px', {skip}, () => inChrome(mobileAudit,width));

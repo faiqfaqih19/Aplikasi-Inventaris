@@ -54,7 +54,7 @@ test("host login dan wali di main.tsx: tema token, label dan peran tetap", () =>
   const wali = main.slice(main.indexOf("if (profile.role === \"wali\") return ("), main.indexOf("const nav:"));
   assert.match(wali, /var\(--inv-/);
   assert.doesNotMatch(wali, /slate-|emerald-|teal-/);
-  assert.match(wali, /<WaliEntry api=\{api\} \/>/);
+  assert.match(wali, /<WaliEntry key=\{waliEntryKey\} api=\{api\} startPaused=\{waliEntryKey > 0\} onScanComplete=/);
 });
 
 const lin = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);

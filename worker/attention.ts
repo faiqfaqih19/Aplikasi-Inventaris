@@ -1,6 +1,6 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { authorize, checkDb, createServiceDb, fail, HttpError, respond, type PhaseOneEnv } from "./phase-one";
-import { hasUsablePhoto, stalePendingMs } from "./phase-two";
+import { hasUsablePhoto, isStalePending } from "./phase-two";
 
 const tanggalMasuk = "2026-12-31";
 const masuk = Date.parse(`${tanggalMasuk}T00:00:00+07:00`);
@@ -32,7 +32,7 @@ export function buildAttention({ santri, pakaian, qr }: Input, now: Date) {
   const photos = new Map<string, { bad: number; missing: number }>();
   for (const row of pakaian) {
     const counts = photos.get(row.santri_id) ?? { bad: 0, missing: 0 };
-    if (row.foto_pakaian.some(f => f.status_upload === 'failed' || (f.status_upload === 'pending' && time - Date.parse(f.created_at) > stalePendingMs))) counts.bad++;
+    if (row.foto_pakaian.some(f => f.status_upload === 'failed' || (f.status_upload === 'pending' && isStalePending(f.created_at, time)))) counts.bad++;
     if (!before && time - Math.max(masuk, Date.parse(row.created_at)) > batasFoto * hari && !hasUsablePhoto(row.foto_pakaian, time)) counts.missing++;
     photos.set(row.santri_id, counts);
   }

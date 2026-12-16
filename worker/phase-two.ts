@@ -97,10 +97,13 @@ async function listClothing(request: Request, db: SupabaseClient) {
 export type PhotoQueueRow = { santri_id: string; belum_difoto: number; total: number };
 // Foto pending lebih lama dari ini dianggap unggahan terputus, bukan foto.
 export const stalePendingMs = 10 * 60 * 1000;
+export function isStalePending(createdAt: string | undefined, now: number): boolean {
+  return !!createdAt && now - Date.parse(createdAt) > stalePendingMs;
+}
 export function hasUsablePhoto(fotos: Array<{ status_upload: string; created_at?: string }> | null, now = Date.now()): boolean {
   return (fotos ?? []).some((foto) =>
     foto.status_upload === "ready" ||
-    (foto.status_upload === "pending" && (!foto.created_at || now - Date.parse(foto.created_at) < stalePendingMs)),
+    (foto.status_upload === "pending" && !isStalePending(foto.created_at, now)),
   );
 }
 export function summarizePhotoQueue(
@@ -146,7 +149,7 @@ async function removeSupersededAttempts(env: PhaseOneEnv, pakaianId: string, kee
       .neq("id", keepId)
       .in("status_upload", ["pending", "failed"]);
     const stale = (data ?? []).filter((row) =>
-      row.status_upload === "failed" || Date.now() - Date.parse(row.created_at) >= stalePendingMs,
+      row.status_upload === "failed" || isStalePending(row.created_at, Date.now()),
     );
     // Hapus hanya bila baris MASIH pending/failed saat penghapusan (unggahan paralel bisa baru menjadi ready
     // setelah SELECT di atas). Objek R2 dihapus hanya bila baris benar-benar terhapus.

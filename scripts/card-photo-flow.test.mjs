@@ -501,6 +501,21 @@ async function browserFlow() {
   const queueTitle = banner()?.querySelector('h3')?.textContent;
   expect(queueTitle === '2 pakaian belum difoto', `Banner harus menghitung pending lama dan failed saja; aktual: ${queueTitle}`);
 
+  const realNow = Date.now;
+  const now = realNow();
+  Date.now = () => now;
+  try {
+    for (const seconds of [1800, 599, 600, 601]) {
+      items[0].foto_pakaian[0].created_at = new Date(now - seconds * 1000).toISOString();
+      render(true, `pending-${seconds}`);
+      await until(() => find('.photo-placeholder.pending', card('Gamis') ?? document) && card('Gamis'), 'Kartu pending belum siap');
+      const stale = seconds > 600;
+      const gamis = card('Gamis');
+      same(find('.photo-placeholder', gamis).textContent, stale ? 'Unggahan terputus. Ambil foto ulang.' : 'Menunggu unggah…', `Pesan Gamis ${seconds} detik`);
+      same(Boolean(button('Foto', gamis)), stale, `Tombol Foto Gamis ${seconds} detik`);
+    }
+  } finally { Date.now = realNow; }
+
   // Kendalikan tick polling, bukan waktu tunggu; respons GET tetap melalui API fixture.
   const nativeInterval = window.setInterval;
   let poll;

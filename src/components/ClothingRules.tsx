@@ -89,7 +89,7 @@ export function ClothingRules({ onContinue, reminderKey, categories = [], paged 
       <div className="rules-banner"><BookOpen aria-hidden="true" size={20} /><small>Panduan pendataan</small>
         <h2>Panduan Sebelum Pendataan</h2><p>Baca poin 1–{[11, 4, 10][step]} sebelum melanjutkan.</p>
       </div>
-      <header key={step}><small>Bagian {step + 1} dari 3</small><h3 ref={heading} tabIndex={-1} id={id}>{title}</h3></header>
+      <header key={step}><small>Bagian {step + 1} dari 3 · Gulir ke bawah, lalu ketuk {step < 2 ? "Selanjutnya" : "Lanjut ke input pakaian"}</small><h3 ref={heading} tabIndex={-1} id={id}>{title}</h3></header>
       {step === 0 && <p>Setiap santri harus berpakaian sopan dan sesuai dengan syariat Islam dengan ketentuan sebagai berikut :</p>}
       <ol>{step === 2 ? remainingRules : (step === 0 ? ketentuanBusana : ketentuanBarang).map(text => <li key={text}>{italicize(text)}</li>)}</ol>
       {nameTagReminder}

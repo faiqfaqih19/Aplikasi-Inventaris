@@ -49,7 +49,7 @@ test("warna semantik, QR dan foto tidak berubah", () => {
   assert.match(health, /border-amber-200 bg-amber-50 text-amber-800/);
   assert.match(src("StudentQuickInspector"), /<QrBadge /);
   assert.match(src("StudentQuickInspector"), /<img src=\{url\}/);
-  assert.match(src("DatabaseMatrixView"), /border-dashed border-rose-200 bg-rose-50 text-rose-600/);
+  assert.match(src("DatabaseMatrixView"), /border-dashed border-rose-300 bg-rose-50 text-rose-800/);
 });
 
 function luminance(hex) {

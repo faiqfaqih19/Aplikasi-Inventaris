@@ -141,6 +141,7 @@ async function browserFlow() {
   try {
     render(false); await paint(); check(!text() && !pending.length, 'Nonadmin tidak boleh memuat panel');
     render(true); check(document.querySelector('[role=status]') && pending.length === 1, 'Status memuat');
+    check(document.querySelector('#attention-title')?.textContent === 'Perlu Tindakan', 'Judul harus Perlu Tindakan');
     pending[0].reject(Error('Gagal')); await paint();
     check(text().includes('Panel perlu tindakan belum dapat dimuat.') && !text().includes('Aman'), 'Galat bukan aman');
     click('Coba lagi'); pending[1].resolve({data:before}); await paint();
@@ -189,6 +190,7 @@ async function browserFlow() {
     }
     render(true, () => { throw Error('Galat render kamar'); });
     pending.at(-1).resolve({data:before}); await paint();
+    check(document.querySelector('#panel-fixture h2')?.textContent === 'Perlu Tindakan', 'Judul cadangan harus Perlu Tindakan');
     check(document.querySelector('#panel-fixture [role=alert]')?.innerText.includes('Panel perlu tindakan belum dapat ditampilkan.'), 'Fallback render hilang');
     check(menuAlive(), 'Galat render menjatuhkan dasbor');
   } finally { root.unmount(); }

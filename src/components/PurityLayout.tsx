@@ -364,7 +364,7 @@ export function PurityLayout({
               <p className="hidden text-[12px] text-muted md:block">
                 Halaman <span className="text-ink">/ {title === "Dashboard" ? <i lang="en">{title}</i> : title}</span>
               </p>
-              <h1 className="truncate text-[18px] font-bold leading-tight text-ink">{title === "Dashboard" ? <i lang="en">{title}</i> : title}</h1>
+              <h1 className="truncate text-[18px] font-bold leading-tight text-ink" aria-label={title === "Pusat Data & Matriks" ? title : undefined}>{title === "Dashboard" ? <i lang="en">{title}</i> : title === "Pusat Data & Matriks" ? "Pusat Data" : title}</h1>
             </div>
             <div className="flex shrink-0 items-center md:hidden">
               <button

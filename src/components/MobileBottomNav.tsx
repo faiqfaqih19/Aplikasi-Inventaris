@@ -49,6 +49,8 @@ export function MobileBottomNav({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
     menuButtonRef.current?.focus({ preventScroll: true });
@@ -69,11 +71,26 @@ export function MobileBottomNav({
   useEffect(() => {
     if (!menuOpen) return;
     closeButtonRef.current?.focus({ preventScroll: true });
+    // Latar dikunci selama laci terbuka agar Tab dan pembaca layar tidak keluar dari laci.
+    const background = [document.querySelector("main"), navRef.current].filter((el): el is HTMLElement => !!el);
+    background.forEach((el) => el.setAttribute("inert", ""));
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) closeMenu();
+      if (e.key === "Escape" && !e.defaultPrevented) { closeMenu(); return; }
+      if (e.key !== "Tab" || e.defaultPrevented) return;
+      const focusable = Array.from(drawerRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? []);
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      const inside = !!drawerRef.current?.contains(active);
+      if (e.shiftKey && (active === first || !inside)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (active === last || !inside)) { e.preventDefault(); first.focus(); }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      background.forEach((el) => el.removeAttribute("inert"));
+      menuButtonRef.current?.focus({ preventScroll: true });
+    };
   }, [menuOpen, closeMenu]);
 
   const handleSelect = (key: NavKey) => {
@@ -93,7 +110,9 @@ export function MobileBottomNav({
 
       {menuOpen && (
         <div
+          ref={drawerRef}
           role="dialog"
+          aria-modal="true"
           aria-label="Menu navigasi dan akun"
           className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-h-[calc(100dvh-76px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-lg flex-col rounded-t-[20px] border-t border-x border-[color:var(--inv-mist)] bg-[color:var(--inv-cream)] shadow-[0_-10px_30px_rgba(0,0,0,0.08)] xl:hidden"
         >
@@ -226,6 +245,7 @@ export function MobileBottomNav({
       )}
 
       <nav
+        ref={navRef}
         aria-label="Navigasi bawah mobile"
         className="fixed inset-x-0 bottom-0 z-50 bg-[color:var(--inv-cream)] pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_var(--inv-mist),0_-4px_20px_rgba(0,0,0,0.06)] xl:hidden"
       >

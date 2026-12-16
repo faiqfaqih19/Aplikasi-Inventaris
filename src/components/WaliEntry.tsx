@@ -31,6 +31,10 @@ const blankDraft: Draft = { amount: "1", rows: [] };
 const maxBatch = 30;
 const categoryFull = (k: WaliKategori) => k.batas_jumlah !== null && k.terisi >= k.batas_jumlah;
 const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+function apiError(error: unknown, fallback: string, retry = "Periksa koneksi internet, lalu coba lagi.") {
+  if (error instanceof TypeError || (error instanceof Error && error.message === "Failed to fetch")) return `${fallback} ${retry}`;
+  return error instanceof Error ? error.message : fallback;
+}
 const rescan = "Pindai ulang QR santri untuk melanjutkan.";
 // ponytail: periksa pencabutan tiap 30 dtk saat terlihat, tanpa kanal push.
 const recheckMs = 30_000;
@@ -54,7 +58,7 @@ export function createWaliList(api: (path: string, init: RequestInit) => Promise
         if (mine === seq) set({ status: "ready", groups: result.groups, message: "" });
       } catch (error) {
         if (mine !== seq) return;
-        const message = error instanceof Error ? error.message : "Daftar pakaian belum dapat dimuat.";
+        const message = apiError(error, "Daftar pakaian belum dapat dimuat.");
         set(message === rescan ? { status: "expired", groups: [], message } : { status: "error", groups: view.groups, message });
       }
     },
@@ -149,7 +153,7 @@ function ItemRow({ item, kategoriId, nama, actions }: { item: WaliItem; kategori
             ))}
           </fieldset>
           {error && <p role="alert" className={errorText}>{error}</p>}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-[8px]">
             <button className="button primary min-h-[44px] min-w-[44px]" type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Simpan"}</button>
             <button className="button secondary min-h-[44px] min-w-[44px]" type="button" disabled={busy} onClick={() => { setEditing(false); setError(""); setTimeout(() => editButton.current?.focus()); }}>Batal</button>
           </div>
@@ -163,7 +167,7 @@ function ItemRow({ item, kategoriId, nama, actions }: { item: WaliItem; kategori
       )}
       {manage && !editing && (
         <div className="mt-2 space-y-1">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-[8px]">
             <button ref={editButton} className="button secondary min-h-[44px] min-w-[44px]" type="button" aria-label={`Ubah ${label}`} onClick={startEdit}>Ubah</button>
             <button className="button secondary min-h-[44px] min-w-[44px]" type="button" aria-label={`Hapus ${label}`} disabled={locked || busy}
               aria-describedby={locked ? `${id}-lock` : undefined} onClick={() => { setError(""); setConfirming(true); }}>Hapus</button>
@@ -178,7 +182,7 @@ function ItemRow({ item, kategoriId, nama, actions }: { item: WaliItem; kategori
           <h3 id={`${id}-title`} className="text-base font-semibold">Hapus Pakaian Ini?</h3>
           <p id={`${id}-text`} className="my-3 text-sm">Anda akan menghapus {label}. Pakaian yang dihapus tidak dapat dikembalikan.</p>
           {error && <p role="alert" className={`mb-3 ${errorText}`}>{error}</p>}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-[8px]">
             <button className="button secondary min-h-[44px] min-w-[44px]" type="button" disabled={busy} onClick={() => setConfirming(false)}>Batal</button>
             <button className="button danger min-h-[44px] min-w-[44px]" type="button" disabled={busy} onClick={() => void remove()}>{busy ? "Menghapus…" : "Ya, Hapus"}</button>
           </div>
@@ -196,7 +200,7 @@ export function WaliCards({ view, onRetry, actions }: { view: WaliListView; onRe
     <section aria-labelledby="wali-list-title" className="card space-y-3 text-[var(--inv-lagoon)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="wali-list-title" tabIndex={-1} className="text-base font-semibold">Pakaian Tercatat</h3>
-        {(view.status === "ready" || hasGroups) && <span className="rounded-full bg-[var(--inv-blush)] px-3 py-1 text-sm font-semibold text-[var(--inv-lagoon)]">{count} item</span>}
+        {(view.status === "ready" || hasGroups) && <span className="rounded-full bg-[var(--inv-blush)] px-3 py-1 text-sm font-semibold text-[var(--inv-lagoon)]">{count} pakaian</span>}
       </div>
       {view.status === "loading" && <p role="status">Memuat pakaian…</p>}
       {view.status === "error" && (
@@ -298,7 +302,7 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
       onScanComplete?.();
       void list.load(result.grant);
     } catch (error) {
-      if (requestGeneration === generation.current) backToScan(error instanceof Error ? error.message : "QR tidak dapat diproses.");
+      if (requestGeneration === generation.current) backToScan(apiError(error, "QR belum dapat diperiksa.", "Periksa koneksi internet, lalu pindai lagi."));
     } finally {
       if (requestGeneration === generation.current) setBusy(false);
     }
@@ -392,7 +396,7 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
       void list.load(grant.grant);
     } catch (error) {
       if (requestGeneration !== generation.current) return;
-      const text = error instanceof Error ? error.message : "Data belum tersimpan. Coba lagi.";
+      const text = apiError(error, "Data belum dapat dikonfirmasi.");
       if (text === rescan) backToScan(text);
       else setMessage(text);
     } finally {
@@ -415,7 +419,7 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
       return { ok: true };
     } catch (error) {
       if (requestGeneration !== generation.current) return null;
-      const text = error instanceof Error ? error.message : "Perubahan belum tersimpan. Coba lagi.";
+      const text = apiError(error, "Perubahan belum dapat dikonfirmasi.");
       if (text === rescan) { backToScan(text); return null; }
       return { ok: false, message: text };
     }
@@ -455,9 +459,9 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
     const identity = [["Kelas", kelas], ["Kode santri", kode], ["Kamar", kamar]];
     const inputClass = "w-full rounded-lg border border-[var(--inv-mist)] bg-[var(--inv-cream)] px-3 py-2.5 text-[var(--inv-lagoon)]";
     return (
-      <section aria-labelledby="wali-title" className="space-y-4">
+      <section aria-labelledby="wali-title" className="wali-entry space-y-4">
         <header className="card space-y-3">
-          <h2 ref={heading} tabIndex={-1} id="wali-title" className="text-xl font-bold">
+          <h2 ref={heading} tabIndex={-1} id="wali-title" className="text-[max(18px,1.25rem)] font-bold">
             {phase === "guide" ? "Pendataan Pakaian Santri" : phase === "form" ? "Input Pakaian" : "Profil Santri"}
           </h2>
           <div className="flex items-start gap-3 rounded-xl border border-[var(--inv-mist)] bg-[var(--inv-cream)] p-3">
@@ -480,7 +484,7 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
         </>}
         {phase === "form" && (
           <form className="card space-y-4" onSubmit={save} aria-busy={busy}>
-            <p>Pilih satu kategori dan jumlah pakaian, lalu isi detail setiap item.</p>
+            <p>Pilih satu kategori dan jumlah pakaian, lalu isi detail setiap pakaian.</p>
             <fieldset disabled={busy} className="min-w-0 space-y-4">
               <label className="block space-y-1"><span className="font-medium">Kategori pakaian</span>
                 <select className={inputClass} required value={kategoriId} onChange={(e) => { setKategoriId(e.target.value); setMessage(""); }}>
@@ -521,7 +525,7 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
               </>}
             </fieldset>
             <p role="alert" className={message ? "text-sm font-semibold text-[color-mix(in_srgb,var(--inv-rose)_55%,var(--inv-lagoon))]" : "sr-only"}>{message}</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-[8px]">
               <button className="button primary" type="submit" disabled={busy || !selected}>{busy ? "Menyimpan…" : validAmount && selected ? `Simpan ${amount} ${selected.nama.toLocaleLowerCase("id")}` : "Simpan"}</button>
               <button className="button secondary" type="button" disabled={busy} onClick={() => { setPhase("profile"); setMessage(""); void list.load(grant.grant); }}>Kembali ke profil</button>
             </div>
@@ -529,7 +533,7 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
         )}
         {phase === "profile" && <>
           <p role="status" className={message ? "rounded-lg bg-[var(--inv-sage)] p-3 text-[var(--inv-lagoon)]" : "sr-only"}>{message}</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-[8px]">
             <button className="button primary" type="button" onClick={startForm}><Shirt aria-hidden="true" size={16} /> Tambah pakaian</button>
           </div>
           <p className="text-sm">Untuk memindai santri lain, keluar lalu masuk lagi.</p>

@@ -49,7 +49,7 @@ class PanelBoundary extends Component<{ children: ReactNode }, { failed: boolean
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
     return this.state.failed
-      ? <section className="card" role="alert"><h2 className="text-[22px] font-bold">Perlu tindakan</h2><p className="text-[14px]">Panel perlu tindakan belum dapat ditampilkan.</p></section>
+      ? <section className="card" role="alert"><h2 className="text-[22px] font-bold">Perlu Tindakan</h2><p className="text-[14px]">Panel perlu tindakan belum dapat ditampilkan.</p></section>
       : this.props.children;
   }
 }
@@ -77,7 +77,7 @@ function AdminPanel({ api, roomName, navigate, onFilter }: Props) {
   const safe = items.filter(i => i.jumlah === 0);
   return <section aria-labelledby="attention-title" className="card space-y-4 text-[14px] text-ink [overflow-wrap:anywhere]">
     <header className="flex flex-wrap items-start justify-between gap-2">
-      <div><h2 id="attention-title" className="text-[22px] font-bold">Perlu tindakan</h2>
+      <div><h2 id="attention-title" className="text-[22px] font-bold">Perlu Tindakan</h2>
         {typeof report === "object" && <p>{context(report)}</p>}
       </div>
       <button type="button" className={button} onClick={reload}>Segarkan</button>
