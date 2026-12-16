@@ -1,4 +1,5 @@
 import { handleDriveQueue, phaseFive, type DriveQueueBatch } from "./phase-five";
+import { phaseAttention } from "./attention";
 import { phaseWali } from "./wali";
 import { phaseWaliEdit } from "./wali-edit";
 import { phaseClothingMatch } from "./clothing-match";
@@ -18,6 +19,8 @@ export default {
     }
 
     if (pathname.startsWith("/api/")) {
+      const attention = await phaseAttention(request, pathname, env);
+      if (attention) return attention;
       const wali = await phaseWali(request, pathname, env);
       if (wali) return wali;
       const waliEdit = await phaseWaliEdit(request, pathname, env);

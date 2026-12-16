@@ -11,6 +11,7 @@ import {
 } from "./components/PhaseThreeViews";
 import { WaliEntry } from "./components/WaliEntry";
 import { RoomDashboard } from "./components/PurityDashboard";
+import { AttentionPanel } from "./components/AttentionPanel";
 import {
   PurityLayout,
   buildNavSections,
@@ -953,6 +954,22 @@ function App() {
             <div className="alert success" role="status">
               {notice}
             </div>
+          )}
+          {page === "dashboard" && (
+            <AttentionPanel
+              isAdmin={isAdmin}
+              api={api}
+              roomName={roomName}
+              navigate={navigate}
+              onFilter={(status) => {
+                setFilterRoom("");
+                setQuery("");
+                setFilterClass("");
+                setFilterStatus(status);
+                setStudentPage(1);
+                navigate("santri");
+              }}
+            />
           )}
           {page === "dashboard" && (
             <RoomDashboard
