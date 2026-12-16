@@ -177,6 +177,7 @@
 .room-dashboard__rayon[data-rayon="FATIMAH"] { --rd-color: #a8b58a; --rd-ink: #2d3a47; }
 .room-dashboard__rayon[data-rayon="KHADIJAH"] { --rd-color: #a9b7c6; --rd-ink: #2d3a47; }
 .room-dashboard__rayon[data-rayon="MARYAM"] { --rd-color: #2d3a47; --rd-ink: #fff7e6; }
+.room-dashboard__rayon[data-rayon="KELAS 10"] { --rd-color: #dccdf2; --rd-ink: #2d3a47; }
 .room-dashboard__rayon h3 {
   font-size: 17px;
   letter-spacing: 0.4px;

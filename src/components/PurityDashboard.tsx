@@ -59,9 +59,12 @@ const percent = new Intl.NumberFormat("id-ID", { style: "percent", maximumFracti
 const natural = new Intl.Collator("id-ID", { numeric: true, sensitivity: "base" });
 const santriCount = (recorded: number, total: number) => `${fmt(recorded)} dari ${fmt(total)} santri`;
 const rayons = ["ASIYAH", "ASMAA", "DZATURRIQA", "FATIMAH", "KHADIJAH", "MARYAM"] as const;
+const kelas10Rooms = new Set(["RUFAIDAH", "KHAULAH", "ARWA", "MARIYAH", "HAMNAH", "RAYHANAH"]);
+const roomGroups = [...rayons, "KELAS 10", "Lainnya"] as const;
 const normalize = (value: string) => value.normalize("NFKD").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 function roomRayon({ kode, nama }: RoomProgress) {
+  if ([kode, nama].some((value) => kelas10Rooms.has(value.trim().toUpperCase()))) return "KELAS 10";
   const code = normalize(kode);
   if (code === "001" || code.startsWith("BELUM")) return "Lainnya";
   const name = normalize(nama).replace(/^(KAMAR)?(RAYON)?/, "");
@@ -77,8 +80,8 @@ export function RoomDashboard({ rooms, onOpenRoom, busy, error, onRetry }: {
   onRetry: () => void;
   onOpenRoom?: (id: string) => void;
 }) {
-  const groups = new Map<(typeof rayons)[number] | "Lainnya", RoomProgress[]>(
-    [...rayons, "Lainnya" as const].map((rayon) => [rayon, []]),
+  const groups = new Map<(typeof roomGroups)[number], RoomProgress[]>(
+    roomGroups.map((rayon) => [rayon, []]),
   );
   const Card = onOpenRoom ? "button" : "article";
   let total = 0;

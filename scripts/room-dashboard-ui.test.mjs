@@ -74,6 +74,24 @@ test('SSR: rayon dinormalisasi dari kode atau nama dan kamar urut natural', () =
   assert.equal(rooms[0].id, '10', 'urutan masukan tidak berubah');
 });
 
+const kelas10 = [
+  ['  ruFaidah ', 'Kamar A'], ['KHADIJAH-2', ' kHaulah '], ['ARWA', 'Arwa'],
+  ['MARYAM-2', 'Mariyah'], ['HAMNAH', 'Hamnah'], ['RAYHANAH', 'Rayhanah'],
+].map(([kode, nama]) => room(kode, kode, nama, 0, 0));
+
+test('SSR: KELAS 10 memakai kode atau nama persis, sebelum Lainnya', () => {
+  const rayons = ['ASIYAH', 'ASMAA', 'DZATURRIQA', 'FATIMAH', 'KHADIJAH', 'MARYAM'];
+  const rooms = [room('x', 'ARWA-2', 'Khaulah Baru', 0, 0), ...kelas10,
+    ...rayons.map((r) => room(r, `${r}1`, `${r} 1`, 0, 0))];
+  const sections = [...render({ rooms }).matchAll(/data-rayon="([^"]+)"[^>]*>(.*?)<\/section>/gs)];
+  assert.deepEqual(sections.map(([, rayon]) => rayon), [...rayons, 'KELAS 10', 'Lainnya']);
+  for (const [, rayon, body] of sections) {
+    const expected = rayon === 'KELAS 10' ? kelas10.map((r) => r.nama) : [rayon === 'Lainnya' ? 'Khaulah Baru' : `${rayon} 1`];
+    assert.ok(body.includes(`<h3>${rayon}</h3>`));
+    assert.deepEqual([...body.matchAll(/<strong>(.*?)<\/strong>/g)].map(([, name]) => name).sort(), expected.sort(), rayon);
+  }
+});
+
 test('SSR: memuat, gagal, dan belum tersedia tidak disamakan dengan progres nol', () => {
   const loading = render({ busy: true });
   const failed = render({ error: 'Koneksi putus' });
@@ -104,13 +122,13 @@ test('SSR: kegagalan pemuatan ulang menandai data terakhir dan tetap memberi aks
   assert.match(html, /Kamar Uji A/);
 });
 
-const rayonColors = { ASIYAH: ['#fff7e6', '#2d3a47'], ASMAA: ['#f7c8d3', '#2d3a47'], DZATURRIQA: ['#b46a72', '#101010'], FATIMAH: ['#a8b58a', '#2d3a47'], KHADIJAH: ['#a9b7c6', '#2d3a47'], MARYAM: ['#2d3a47', '#fff7e6'] };
+const rayonColors = { ASIYAH: ['#fff7e6', '#2d3a47'], ASMAA: ['#f7c8d3', '#2d3a47'], DZATURRIQA: ['#b46a72', '#101010'], FATIMAH: ['#a8b58a', '#2d3a47'], KHADIJAH: ['#a9b7c6', '#2d3a47'], MARYAM: ['#2d3a47', '#fff7e6'], 'KELAS 10': ['#dccdf2', '#2d3a47'] };
 const channel = (hex, at) => parseInt(hex.slice(at, at + 2), 16) / 255;
 const luminance = (hex) => [1, 3, 5].map((at) => channel(hex, at)).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
   .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
 
-test('CSS: enam warna kartu rayon sesuai palet dan kontras teks memenuhi WCAG AA', async () => {
+test('CSS: tujuh warna kartu rayon sesuai palet dan kontras teks memenuhi WCAG AA', async () => {
   const css = await readFile(new URL('../src/components/RoomDashboard.css', import.meta.url), 'utf8');
   for (const [rayon, [color, ink]] of Object.entries(rayonColors)) {
     assert.match(css, new RegExp(`data-rayon="${rayon}"\\] \\{ --rd-color: ${color}; --rd-ink: ${ink}`), rayon);
@@ -133,6 +151,7 @@ const rooms = [
   room('a1', 'ASIYAH1', 'Kamar Uji A1', 4, 3), room('a2', 'ASIYAH2', 'Kamar Uji A2', 0, 0),
   room('a3', 'ASIYAH3', 'Kamar Uji A3', 5, 0), room('a4', 'ASIYAH4', 'Kamar Uji A4', 2, 2),
   room('s1', 'ASMAA1', 'Kamar Uji S1', 3, 1), room('m1', 'MARYAM1', 'Kamar Uji M1', 6, 6),
+  ...${JSON.stringify(kelas10)},
   room('l1', '001', 'Kamar Uji 001', 0, 0),
 ];
 window.__opened = [];
@@ -241,7 +260,7 @@ createRoot(document.querySelector('main')).render(createElement(RoomDashboard, {
     assert.equal(desktop.columns, 4, 'desktop harus 4 kolom');
     assert.equal(desktop.rowsOfFirstRayon, 1, 'kartu ASIYAH harus satu baris');
     assert.ok(desktop.overflowX <= 0, `desktop overflow ${desktop.overflowX}px`);
-    assert.equal(desktop.cards, 7);
+    assert.equal(desktop.cards, 7 + kelas10.length);
     assert.equal(desktop.progress, 6, 'ringkasan + 5 kamar berisi santri; kamar tanpa santri tanpa bar 0%');
     assert.equal(desktop.hiddenProgressLabels, 0, 'bar progres kamar tidak boleh terbaca ganda');
     assert.match(desktop.heroBackground, /#313860|rgb\(49, 56, 96\)/i, 'hero harus navy');
@@ -272,6 +291,8 @@ createRoot(document.querySelector('main')).render(createElement(RoomDashboard, {
 
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     const mobile = await layout();
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-rayon="KELAS 10"] .room-dashboard__grid')).gridTemplateColumns.split(' ').length`), 1);
+    assert.equal(await evaluate('document.documentElement.scrollWidth'), 390);
     assert.equal(mobile.columns, 1, 'mobile harus 1 kolom');
     assert.ok(mobile.overflowX <= 0, `mobile overflow ${mobile.overflowX}px`);
     assert.ok(mobile.minHeight >= 44, `target sentuh ${mobile.minHeight}px kurang dari 44px`);
