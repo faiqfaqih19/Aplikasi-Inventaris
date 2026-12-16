@@ -1,5 +1,5 @@
 import { authorize, createServiceDb, fail, fieldUuid, HttpError, readBody, respond, type PhaseOneEnv } from "./phase-one";
-import { hashWaliToken, parseListBody } from "./wali";
+import { hashWaliToken, limitFamily, parseListBody, sessionIdFromRequest } from "./wali";
 import { formatCategoryLimitError } from "../src/lib/category-limit";
 
 function optional(value: unknown, max: number, label: string): string | null {
@@ -25,15 +25,6 @@ function dbError(error: { code?: string; message: string } | null): void {
   throw new HttpError(503, "Layanan data belum dapat digunakan. Silakan coba lagi.");
 }
 
-async function limit(db: ReturnType<typeof createServiceDb>, key: string) {
-  const { data, error } = await db.rpc("wali_take_rate_slot", { p_key: key, p_limit: 60, p_window_seconds: 60 });
-  if (error) {
-    console.error("Inventaris wali edit rate limit failed", { code: error.code });
-    throw new HttpError(503, "Layanan belum dapat digunakan. Silakan coba lagi.");
-  }
-  if (data !== true) throw new HttpError(429, "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.");
-}
-
 export async function phaseWaliEdit(request: Request, pathname: string, env: PhaseOneEnv): Promise<Response | null> {
   const update = pathname === "/api/wali/pakaian/ubah";
   if (request.method !== "POST" || (!update && pathname !== "/api/wali/pakaian/hapus")) return null;
@@ -52,7 +43,7 @@ export async function phaseWaliEdit(request: Request, pathname: string, env: Pha
     } : null;
 
     const db = createServiceDb(env);
-    await limit(db, `edit:${profile.user_id}`);
+    await limitFamily(db, "edit", sessionIdFromRequest(request), 60, 600);
     const args = { p_wali_id: profile.user_id, p_grant_hash: await hashWaliToken(grant), p_pakaian_id: pakaianId };
     const { data, error } = fields
       ? await db.rpc("wali_update_pakaian", { ...args, ...fields })

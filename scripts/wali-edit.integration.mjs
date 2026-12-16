@@ -185,7 +185,9 @@ test('guardian edit/delete on local Supabase', async (t) => {
     });
 
     await t.test('update and delete share rate limit', async () => {
-      psql(`update public.wali_rate_limits set hits = 59, window_start = now() where key = 'edit:${wali.id}';`);
+      // Batas kini per sesi login (bukan per akun bersama): kunci memakai session_id dari JWT waliB.
+      const sessionB = JSON.parse(Buffer.from(waliB.token.split('.')[1], 'base64url')).session_id;
+      psql(`update public.wali_rate_limits set hits = 59, window_start = now() where key = 'edit:${sessionB}';`);
       await ubah({ grant: grantB, pakaian_id: theirs.id, warna: 'Kuning' }, 200, waliB);
       await hapus({ grant: grantB, pakaian_id: theirs.id }, 429, waliB);
       assert.equal((await row(theirs.id)).warna, 'Kuning');
@@ -202,7 +204,7 @@ test('guardian edit/delete on local Supabase', async (t) => {
       if (ids.room) await data(admin.client.from('kamar').delete().eq('id', ids.room));
     } finally {
       try {
-        if (ids.users.length) psql(`delete from public.wali_rate_limits where split_part(key, ':', 2) in (${ids.users.map(id => `'${id}'`).join(',')});`);
+        if (ids.users.length) psql(`delete from public.wali_rate_limits where split_part(key, ':', 2) in (${ids.users.map(id => `'${id}'`).join(',')}) or key like 'edit:%' and window_start > now() - interval '5 minutes';`);
       } finally {
         for (const user of ids.users.reverse()) await data(service.auth.admin.deleteUser(user));
       }

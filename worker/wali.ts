@@ -130,6 +130,15 @@ async function limit(db: ReturnType<typeof createServiceDb>, key: string, max: n
   if (data !== true) throw new HttpError(429, "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.");
 }
 
+// Satu akun wali dipakai bersama oleh seluruh keluarga, jadi jatah dihitung per SESI login (tiap keluarga punya sesi
+// sendiri) agar satu keluarga tidak menghabiskan jatah keluarga lain. Batas pengaman bersama (kind:all) tetap ada
+// untuk melindungi database bila sesi dibuat berulang-ulang. Cek per sesi lebih dulu supaya penolakan
+// per sesi tidak ikut menghabiskan jatah bersama.
+export async function limitFamily(db: ReturnType<typeof createServiceDb>, kind: string, sessionId: string, perSession: number, shared: number) {
+  await limit(db, `${kind}:${sessionId}`, perSession);
+  await limit(db, `${kind}:all`, shared);
+}
+
 export async function phaseWali(request: Request, pathname: string, env: PhaseOneEnv): Promise<Response | null> {
   if (pathname !== "/api/wali/scan" && pathname !== "/api/wali/input" && pathname !== "/api/wali/pakaian" && pathname !== "/api/admin/wali-qr") return null;
   try {
@@ -158,7 +167,7 @@ export async function phaseWali(request: Request, pathname: string, env: PhaseOn
     if (pathname === "/api/wali/scan") {
       const qr = parseScanBody(body);
       const sessionId = sessionIdFromRequest(request);
-      await limit(db, `scan:${profile.user_id}`, 20);
+      await limitFamily(db, "scan", sessionId, 20, 600);
       const grant = newWaliToken(grantPrefix);
       const grantHash = await hashWaliToken(grant);
       const legacy = legacyQrPattern.test(qr);
@@ -177,7 +186,7 @@ export async function phaseWali(request: Request, pathname: string, env: PhaseOn
 
     if (pathname === "/api/wali/pakaian") {
       const grant = parseListBody(body);
-      await limit(db, `list:${profile.user_id}`, 60);
+      await limitFamily(db, "list", sessionIdFromRequest(request), 60, 1500);
       const { data, error } = await db.rpc("wali_list_pakaian", {
         p_wali_id: profile.user_id,
         p_grant_hash: await hashWaliToken(grant),
@@ -187,7 +196,7 @@ export async function phaseWali(request: Request, pathname: string, env: PhaseOn
     }
 
     const input = Object.hasOwn(body, "items") ? parseBatchBody(body) : parseInputBody(body);
-    await limit(db, `input:${profile.user_id}`, 60);
+    await limitFamily(db, "input", sessionIdFromRequest(request), 60, 600);
     const args = {
       p_wali_id: profile.user_id,
       p_grant_hash: await hashWaliToken(input.grant),
