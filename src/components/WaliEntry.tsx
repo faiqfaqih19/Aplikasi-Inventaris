@@ -38,6 +38,40 @@ function apiError(error: unknown, fallback: string, retry = "Periksa koneksi int
 const rescan = "Pindai ulang QR santri untuk melanjutkan.";
 // ponytail: periksa pencabutan tiap 30 dtk saat terlihat, tanpa kanal push.
 const recheckMs = 30_000;
+// Izin diperbarui saat sisa waktunya di bawah ini, hanya bila wali masih aktif.
+const renewBeforeMs = 300_000;
+
+type Attempt = { signature: string; items: (DraftItem & { request_id: string })[] };
+type SavedDraft = { kategoriId: string; drafts: Record<string, Draft>; attempts: Record<string, Attempt> };
+
+// Isian yang belum disimpan, per kode santri, di tab ini saja. Baru dibuka lagi setelah QR santri yang sama dipindai.
+// ID percobaan ikut disimpan agar mengirim ulang isian yang ternyata sudah tercatat tidak membuat data ganda.
+const draftKey = (kode: string) => `inventaris:wali-draft:${kode}`;
+function readSavedDraft(kode?: string): SavedDraft | null {
+  if (!kode) return null;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(draftKey(kode)) ?? "null") as SavedDraft | null;
+    return saved?.drafts && saved.attempts ? saved : null;
+  } catch {
+    return null;
+  }
+}
+function writeSavedDraft(kode: string | undefined, saved: SavedDraft) {
+  if (!kode) return;
+  try {
+    if (Object.keys(saved.drafts).length) sessionStorage.setItem(draftKey(kode), JSON.stringify(saved));
+    else sessionStorage.removeItem(draftKey(kode));
+  } catch {
+    // Penyimpanan peramban penuh atau diblokir: isian tetap ada di layar.
+  }
+}
+function forgetSavedDraft(kode: string | undefined, kategoriId: string) {
+  const saved = readSavedDraft(kode);
+  if (!saved) return;
+  delete saved.drafts[kategoriId];
+  delete saved.attempts[kategoriId];
+  writeSavedDraft(kode, saved);
+}
 const idleView: WaliListView = { status: "idle", groups: [], message: "" };
 
 // Satu daftar per grant. clear() (ganti santri/keluar) membatalkan jawaban yang masih di jalan.
@@ -231,7 +265,10 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
   const [busy, setBusy] = useState(false);
   const [kategoriId, setKategoriId] = useState("");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const attempts = useRef(new Map<string, { signature: string; items: (DraftItem & { request_id: string })[] }>());
+  const attempts = useRef(new Map<string, Attempt>());
+  const [restored, setRestored] = useState(false);
+  const scannedQr = useRef("");
+  const lastActivity = useRef(0);
   const saving = useRef(false);
   const stopCamera = useRef<() => void>(() => {});
   const [cameraActive, setCameraActive] = useState(false);
@@ -261,6 +298,10 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
     setDrafts((current) => ({ ...current, [kategoriId]: update(current[kategoriId] ?? blankDraft) }));
   }
 
+  const kodeSantri = grant?.santri.kode;
+  const storeDrafts = () => writeSavedDraft(kodeSantri, { kategoriId, drafts, attempts: Object.fromEntries(attempts.current) });
+  useEffect(() => { if (kodeSantri) storeDrafts(); }, [kodeSantri, kategoriId, drafts]);
+
   function startForm() {
     setKategoriId(available.some((k) => k.id === kategoriId) ? kategoriId : available[0]?.id ?? "");
     setMessage("");
@@ -275,6 +316,8 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
     setBusy(false);
     saving.current = false;
     attempts.current.clear();
+    scannedQr.current = "";
+    setRestored(false);
     setKategoriId("");
     setDrafts({});
     setMessage(text);
@@ -297,6 +340,13 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
         return;
       }
       list.clear();
+      const saved = readSavedDraft(result.santri.kode);
+      attempts.current = new Map(Object.entries(saved?.attempts ?? {}));
+      setDrafts(saved?.drafts ?? {});
+      setKategoriId(saved?.kategoriId ?? "");
+      setRestored(!!saved);
+      scannedQr.current = qr;
+      lastActivity.current = startedAt;
       setGrant(result);
       setPhase("guide");
       onScanComplete?.();
@@ -350,17 +400,43 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
   const grantToken = grant?.grant;
   useEffect(() => {
     if (!grantToken) return;
-    const check = () => {
-      if (Date.now() >= deadline.current) backToScan(rescan);
-      else if (!document.hidden && list.get().status !== "loading") void list.load(grantToken);
+    let renewing = false;
+    let stopped = false;
+    const grantedAt = Date.now();
+    // Pindai ulang di belakang layar dengan QR yang sama; server tetap memeriksa QR dan kunci sesi.
+    const renew = async () => {
+      if (renewing || lastActivity.current <= grantedAt || deadline.current - Date.now() > renewBeforeMs) return;
+      renewing = true;
+      const startedAt = Date.now();
+      try {
+        const next = await latestApi.current<WaliGrant>("/api/wali/scan", json({ qr: scannedQr.current }));
+        if (stopped) return;
+        deadline.current = startedAt + next.expires_in * 1000;
+        setGrant((current) => current && { ...current, grant: next.grant });
+      } catch {
+        // Izin lama masih berlaku sampai habis; dicoba lagi pada pemeriksaan berikutnya.
+      } finally {
+        renewing = false;
+      }
     };
+    const check = () => {
+      if (Date.now() >= deadline.current) { backToScan(rescan); return; }
+      if (document.hidden) return;
+      void renew();
+      if (list.get().status !== "loading") void list.load(grantToken);
+    };
+    const active = () => { lastActivity.current = Date.now(); };
+    const onVisible = () => { if (!document.hidden) active(); check(); };
     const expiry = setTimeout(() => backToScan(rescan), Math.max(0, deadline.current - Date.now()));
     const recheck = setInterval(check, recheckMs);
-    document.addEventListener("visibilitychange", check);
+    document.addEventListener("visibilitychange", onVisible);
+    for (const type of ["input", "pointerdown", "keydown"]) document.addEventListener(type, active);
     return () => {
+      stopped = true;
       clearTimeout(expiry);
       clearInterval(recheck);
-      document.removeEventListener("visibilitychange", check);
+      document.removeEventListener("visibilitychange", onVisible);
+      for (const type of ["input", "pointerdown", "keydown"]) document.removeEventListener(type, active);
     };
   }, [grantToken]);
 
@@ -380,7 +456,9 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
       // ponytail: simpan percobaan terakhir per kategori untuk retry selama grant aktif.
       const items = previous?.signature === signature ? previous.items : rows.map((row) => ({ request_id: crypto.randomUUID(), ...row }));
       attempts.current.set(selected.id, { signature, items });
+      storeDrafts();
       const { count } = await api<{ count: number }>("/api/wali/input", json({ grant: grant.grant, kategori_id: selected.id, items }));
+      if (count === items.length) forgetSavedDraft(kodeSantri, selected.id);
       if (requestGeneration !== generation.current) return;
       if (Date.now() >= deadline.current || list.get().status === "expired") { backToScan(rescan); return; }
       if (count !== items.length) throw new Error("Jumlah pakaian belum dapat dikonfirmasi. Coba lagi.");
@@ -390,7 +468,8 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
         delete next[selected.id];
         return next;
       });
-      setGrant({ ...grant, kategori: categories.map((k) => k.id === selected.id ? { ...k, terisi: k.terisi + count } : k) });
+      setRestored(false);
+      setGrant((current) => current && { ...current, kategori: current.kategori.map((k) => k.id === selected.id ? { ...k, terisi: k.terisi + count } : k) });
       setPhase("profile");
       setMessage(`${count} pakaian tercatat.`);
       void list.load(grant.grant);
@@ -484,6 +563,7 @@ export function WaliEntry({ api, onScanComplete, startPaused = false }: { api: W
         </>}
         {phase === "form" && (
           <form className="card space-y-4" onSubmit={save} aria-busy={busy}>
+            {restored && <p role="status" className="rounded-lg bg-[var(--inv-sage)] p-3 text-[var(--inv-lagoon)]">Isian yang belum disimpan sudah dikembalikan. Periksa lagi, lalu tekan Simpan.</p>}
             <p>Pilih satu kategori dan jumlah pakaian, lalu isi detail setiap pakaian.</p>
             <fieldset disabled={busy} className="min-w-0 space-y-4">
               <label className="block space-y-1"><span className="font-medium">Kategori pakaian</span>

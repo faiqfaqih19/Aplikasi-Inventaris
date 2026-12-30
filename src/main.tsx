@@ -228,7 +228,7 @@ function App() {
         clearAccountData(
           body.error || "Sesi tidak aktif. Silakan masuk kembali.",
         );
-        void supabase?.auth.signOut();
+        void supabase?.auth.signOut({ scope: "local" });
         throw new Error(
           body.error || "Sesi tidak aktif. Silakan masuk kembali.",
         );
@@ -257,7 +257,7 @@ function App() {
       if (generation.current !== requestGeneration) return;
       if (!me.aktif) {
         clearAccountData("Akun Anda sedang tidak aktif. Hubungi admin pondok.");
-        await supabase?.auth.signOut();
+        await supabase?.auth.signOut({ scope: "local" });
         return;
       }
       const firstLoad = !menuRestored.current;
@@ -433,9 +433,10 @@ function App() {
       );
     setBusy(false);
   };
+  // Akun wali dipakai bersama. Cakupan bawaan signOut adalah "global" dan akan mengeluarkan semua perangkat.
   const signOut = async () => {
     clearAccountData();
-    await supabase?.auth.signOut();
+    await supabase?.auth.signOut({ scope: "local" });
   };
   const handleExportCsv = async () => {
     const token = sessionRef.current?.access_token;

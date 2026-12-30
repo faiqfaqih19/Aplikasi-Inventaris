@@ -428,6 +428,126 @@ export { flow };
 `;
 
 
+const keepEntry = prelude + `
+const kategori = [{ id: 'shirt', nama: 'Kemeja Uji', batas_jumlah: null, terisi: 0 }];
+const details = () => [...document.querySelectorAll('form input:not([type="number"])')];
+const intervals = [];
+const realInterval = window.setInterval;
+window.setInterval = (fn, ms, ...rest) => { if (ms === 30000) intervals.push(fn); return realInterval(fn, ms, ...rest); };
+const tick = () => intervals.at(-1)();
+const pause = () => new Promise(resolve => setTimeout(resolve, 80));
+let scans = 0;
+let ttl = 600;
+let kode = 'T-0042';
+let revoked = '';
+let loseReply = true;
+const recorded = new Map();
+const inputs = [];
+const api = async (path, options) => {
+  const body = JSON.parse(options.body);
+  if (path === '/api/wali/scan') return { grant: 'WG1-' + ++scans, expires_in: ttl, santri: { nama: 'Santri ' + kode, kelas: '7A', kode }, kategori: structuredClone(kategori) };
+  if (body.grant === revoked) throw new Error('Pindai ulang QR santri untuk melanjutkan.');
+  if (path === '/api/wali/pakaian') return { groups: [] };
+  inputs.push(body);
+  body.items.forEach(item => recorded.set(item.request_id, item));
+  if (loseReply) { loseReply = false; throw new TypeError('Failed to fetch'); }
+  return { count: body.items.length };
+};
+async function openForm() {
+  await scanFromGallery();
+  await until(() => el('.clothing-rules'), 'Scan must open guide');
+  while (button('Selanjutnya')) {
+    const step = el('[data-guide-step]')?.dataset.guideStep;
+    click('Selanjutnya');
+    await until(() => el('[data-guide-step]')?.dataset.guideStep !== step, 'Guide must change pages');
+  }
+  click('Lanjut ke input pakaian');
+  await until(() => el('form') || el('dialog[open]'), 'Form or reminder must open');
+  if (el('dialog[open]')) click('Saya mengerti');
+  await until(() => el('form select'), 'Form must open');
+}
+async function expire() {
+  revoked = 'WG1-' + scans;
+  tick();
+  await until(() => el('input[type="file"]') && !el('input[type="file"]').disabled, 'Ended grant must return to scanner');
+  check(!text().includes('Santri T-') && !el('form'), 'Scanner must not show student data');
+}
+
+async function flow() {
+  let root = createRoot(el('main'));
+  root.render(createElement(WaliEntry, { api }));
+  await until(() => el('input[type="file"]') && !el('input[type="file"]').disabled, 'Scanner missing');
+  ttl = 200;
+  await openForm();
+
+  // Tanpa aktivitas sejak izin diberikan, izin tidak diperpanjang; dengan aktivitas, diperpanjang tanpa mengganggu isian.
+  root.unmount();
+  sessionStorage.clear();
+  root = createRoot(el('main'));
+  root.render(createElement(WaliEntry, { api }));
+  await until(() => el('input[type="file"]') && !el('input[type="file"]').disabled, 'Scanner missing after remount');
+  await scanFromGallery();
+  await until(() => el('.clothing-rules'), 'Guide missing');
+  check(scans === 2, 'Two scans expected');
+  await pause();
+  tick();
+  await pause();
+  check(scans === 2, 'Idle grant must not be renewed');
+  while (button('Selanjutnya')) {
+    const step = el('[data-guide-step]').dataset.guideStep;
+    click('Selanjutnya');
+    await until(() => el('[data-guide-step]')?.dataset.guideStep !== step, 'Guide must change pages');
+  }
+  click('Lanjut ke input pakaian');
+  await until(() => el('form') || el('dialog[open]'), 'Form missing');
+  if (el('dialog[open]')) click('Saya mengerti');
+  await until(() => details().length === 3, 'Form missing');
+  setInput(details()[0], 'Hijau');
+  ttl = 600;
+  tick();
+  await until(() => scans === 3, 'Active grant must be renewed');
+  await pause();
+  check(details()[0]?.value === 'Hijau', 'Renewal must not disturb the form');
+  tick();
+  await pause();
+  check(scans === 3, 'Fresh grant must not be renewed again');
+
+  // Balasan simpan hilang, lalu izin berakhir: isian kembali dan ID permintaan dipakai lagi, jadi tidak ganda.
+  click('Simpan');
+  await until(() => text().includes('Data belum dapat dikonfirmasi.'), 'Lost reply must be reported');
+  check(inputs[0].grant === 'WG1-3', 'Save must use renewed grant');
+  await expire();
+  await openForm();
+  check(details()[0].value === 'Hijau' && text().includes('Isian yang belum disimpan sudah dikembalikan.'), 'Same student must get the draft back');
+  click('Simpan');
+  await until(() => text().includes('1 pakaian tercatat.'), 'Retry must succeed');
+  check(inputs.length === 2 && recorded.size === 1, 'Retry after rescan must not create duplicates');
+
+  // Isian yang sudah tersimpan tidak kembali; santri lain tidak melihat isian santri ini.
+  await expire();
+  await openForm();
+  check(details()[0].value === '' && !text().includes('sudah dikembalikan'), 'Saved draft must be gone');
+  setInput(details()[0], 'Merah');
+  await pause();
+  await expire();
+  kode = 'T-0099';
+  await openForm();
+  check(details()[0].value === '' && !text().includes('sudah dikembalikan'), 'Another student must not see the draft');
+
+  // Tombol Kembali atau muat ulang memasang komponen dari awal.
+  root.unmount();
+  kode = 'T-0042';
+  root = createRoot(el('main'));
+  root.render(createElement(WaliEntry, { api }));
+  await until(() => el('input[type="file"]') && !el('input[type="file"]').disabled, 'Scanner missing after reload');
+  await openForm();
+  check(details()[0].value === 'Merah', 'Draft must survive a remount');
+}
+
+export { flow };
+`;
+
+
 async function inChrome(entrySource, width) {
   const scratch = await mkdtemp(join(process.env.TMPDIR || tmpdir(), 'wali-flow-'));
   let complete;
@@ -488,6 +608,7 @@ const skip = chrome ? false : 'Set CHROME_BIN to test in Chrome';
 test('Wali batch saves three distinct rows, replays safely and isolates the scanned student', { skip }, () => inChrome(entry));
 test('Wali edits and deletes own clothing with confirmation, quota refresh and no way to scan another student', { skip }, () => inChrome(editEntry));
 test('Wali scan rejected for another student shows the server message on the scanner', { skip }, () => inChrome(lockedEntry));
+test('Wali draft survives grant end, rescan and remount without duplicates, and an active grant is renewed', { skip }, () => inChrome(keepEntry));
 const mobileAudit = prelude + `
 export async function flow() {
   const failures = [];
